@@ -6,7 +6,7 @@ PPE Guard watches a video feed (CCTV, RTSP stream, webcam or file), detects work
 their protective equipment, tracks each person across frames, and raises an alert when
 someone is in a hazard zone without the required PPE for longer than a grace period.
 
-> Status: **Days 3–4 complete — fine-tuned PPE detector with held-out evaluation.** See [Roadmap](#roadmap).
+> Status: **Days 5–6 complete — CoreML model on the Apple Neural Engine, 6.2 ms per frame.** See [Roadmap](#roadmap).
 
 ---
 
@@ -44,7 +44,13 @@ uv pip install -e ".[dev]"
 .venv/bin/pytest
 ```
 
-Official model weights download automatically into `weights/` on first use.
+Official COCO weights download automatically into `weights/` on first use. The PPE model and
+its CoreML export are not in git (large binaries): train them with docs/02-training.md, then
+export with docs/03-export.md. `configs/ppe.yaml` runs the CoreML model:
+
+```bash
+.venv/bin/ppe-guard run -c configs/ppe.yaml -s path/to/video.mp4
+```
 
 ## PPE model results (YOLO26n, 960 px, held-out test set of 120 images)
 
@@ -61,6 +67,21 @@ Validation mAP50 is 0.875. Moving from 640 to 960 px raised test mAP50 from 0.88
 Model latency on the M3 GPU went from 10.4 to 16.1 ms. Known limits: small violations are still
 often missed, the test set is small, and the dataset mixes real and generated images, so
 real-site accuracy is unproven. Details: [docs/02-training.md](docs/02-training.md).
+
+## Latency of the deployed model (MacBook Air M3, 16 GB, 960 px)
+
+Mean per frame on 200 real validation images, including pre- and post-processing:
+
+| Backend | mean ms | p99 ms | FPS |
+|---|---|---|---|
+| **CoreML FP16, Neural Engine (deployed)** | **6.2** | **6.7** | **160** |
+| CoreML FP16, GPU | 10.0 | 10.3 | 100 |
+| PyTorch, GPU (MPS) | 20.9 | 125.3 | 48 |
+| PyTorch, CPU | 40.6 | 59.3 | 25 |
+| ONNX Runtime, CPU (Linux/Docker path) | 55.4 | 56.9 | 18 |
+
+Same accuracy as PyTorch (test mAP50 0.926 vs 0.930). Full loop on a synthetic clip: 106 FPS
+vs 58 with PyTorch. Details: [docs/03-export.md](docs/03-export.md).
 
 ## Latency results (Day 1 baseline, MacBook Air M3, 16 GB)
 
@@ -83,6 +104,7 @@ Full table and methodology: [benchmarks/baseline.md](benchmarks/baseline.md) and
 - [Architecture](docs/ARCHITECTURE.md) — the whole system, data flow, and design decisions
 - [Day 1 — Baseline pipeline](docs/01-baseline.md) — code walkthrough, benchmark method, interview Q&A
 - [Days 3–4 — Training and evaluation](docs/02-training.md) — data audit, results, error analysis, interview Q&A
+- [Days 5–6 — Export and backends](docs/03-export.md) — CoreML/ONNX, Neural Engine, YOLO26 heads, interview Q&A
 
 ## Project layout
 
@@ -100,7 +122,7 @@ weights/ data/ outputs/   large/local files, git-ignored
 
 - [x] **Day 1–2** Repo, architecture, baseline detector, benchmark harness
 - [x] **Day 3–4** PPE dataset, fine-tune on MPS, evaluation (mAP, per-class recall)
-- [ ] **Day 5–6** CoreML (Neural Engine) + ONNX export, FP16/INT8, benchmark every backend
+- [x] **Day 5–6** CoreML (Neural Engine) + ONNX export, FP16 / 8-bit, benchmark every backend
 - [ ] **Day 7–8** Multi-object tracking (ByteTrack), zones, compliance rules, alerts
 - [ ] **Day 9–10** FastAPI service, WebSocket live stream, dashboard
 - [ ] **Day 11–12** Docker, GitHub Actions CI, Prometheus metrics, final docs
