@@ -1,0 +1,60 @@
+{
+  "sequences": 100,
+  "frames_each": 60,
+  "results": {
+    "bytetrack (deployed), drop 0%": {
+      "mota": 0.895,
+      "id_switches": 5,
+      "id_switches_per_1000_gt": 0.37,
+      "misses": 1122,
+      "false_tracks": 286,
+      "gt_boxes": 13500,
+      "single_id_share": 0.981
+    },
+    "no low-score round, drop 0%": {
+      "mota": 0.897,
+      "id_switches": 5,
+      "id_switches_per_1000_gt": 0.37,
+      "misses": 1229,
+      "false_tracks": 158,
+      "gt_boxes": 13500,
+      "single_id_share": 0.981
+    },
+    "no lost-track memory, drop 0%": {
+      "mota": 0.901,
+      "id_switches": 6,
+      "id_switches_per_1000_gt": 0.44,
+      "misses": 1126,
+      "false_tracks": 198,
+      "gt_boxes": 13500,
+      "single_id_share": 0.978
+    },
+    "bytetrack (deployed), drop 30%": {
+      "mota": 0.615,
+      "id_switches": 22,
+      "id_switches_per_1000_gt": 1.63,
+      "misses": 5042,
+      "false_tracks": 131,
+      "gt_boxes": 13500,
+      "single_id_share": 0.947
+    },
+    "no low-score round, drop 30%": {
+      "mota": 0.614,
+      "id_switches": 22,
+      "id_switches_per_1000_gt": 1.63,
+      "misses": 5093,
+      "false_tracks": 101,
+      "gt_boxes": 13500,
+      "single_id_share": 0.947
+    },
+    "no lost-track memory, drop 30%": {
+      "mota": 0.315,
+      "id_switches": 1575,
+      "id_switches_per_1000_gt": 116.67,
+      "misses": 7591,
+      "false_tracks": 83,
+      "gt_boxes": 13500,
+      "single_id_share": 0.041
+    }
+  }
+}

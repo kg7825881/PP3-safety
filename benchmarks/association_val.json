@@ -1,0 +1,63 @@
+{
+  "weights": "weights/ppe_yolo26n_960_nms_fp16.mlpackage",
+  "split": "val",
+  "band_fit_train": {
+    "vest": 0.999,
+    "helmet": 0.973,
+    "no_helmet": 0.995,
+    "no_vest": 0.997
+  },
+  "band_fit_val": {
+    "no_helmet": 0.983,
+    "no_vest": 1.0,
+    "vest": 0.997,
+    "helmet": 0.969
+  },
+  "people": 481,
+  "people_found": 446,
+  "per_item": {
+    "no_helmet": {
+      "people_with_violation": 173,
+      "recall": 0.775,
+      "precision": 0.924,
+      "violation_seen_as_compliant": 8,
+      "compliant_seen_as_violation": 7
+    },
+    "no_vest": {
+      "people_with_violation": 127,
+      "recall": 0.724,
+      "precision": 0.948,
+      "violation_seen_as_compliant": 5,
+      "compliant_seen_as_violation": 3
+    }
+  },
+  "confusion": {
+    "head": {
+      "helmet->helmet": 253,
+      "helmet->missed": 11,
+      "helmet->no_helmet": 7,
+      "helmet->unknown": 13,
+      "no_helmet->helmet": 8,
+      "no_helmet->missed": 14,
+      "no_helmet->no_helmet": 134,
+      "no_helmet->unknown": 17,
+      "unknown->helmet": 2,
+      "unknown->missed": 10,
+      "unknown->no_helmet": 4,
+      "unknown->unknown": 8
+    },
+    "torso": {
+      "no_vest->missed": 18,
+      "no_vest->no_vest": 92,
+      "no_vest->unknown": 12,
+      "no_vest->vest": 5,
+      "unknown->missed": 9,
+      "unknown->no_vest": 2,
+      "unknown->unknown": 4,
+      "vest->missed": 8,
+      "vest->no_vest": 3,
+      "vest->unknown": 11,
+      "vest->vest": 317
+    }
+  }
+}
