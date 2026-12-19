@@ -2,13 +2,14 @@
 # Every key is optional; missing keys use the defaults in src/ppe_guard/config.py.
 
 model:
-  weights: weights/ppe_yolo26n_960.pt  # fine-tuned; see docs/02-training.md
+  weights: weights/ppe_yolo26n_960_nms_fp16.mlpackage  # CoreML; .pt also works (docs/03-export.md)
   device: auto             # auto -> mps on Apple Silicon, else cpu
   image_size: 960          # the size it was trained at
   conf_threshold: 0.25     # favors recall; see docs/02-training.md section 5
   iou_threshold: 0.5
   classes: null            # all five PPE classes
-  half: false
+  half: false              # PyTorch only
+  compute_units: all       # CoreML only: CPU + GPU + Neural Engine, CoreML decides
 
 source:
   uri: "0"                 # webcam; or a path like data/videos/site.mp4, or rtsp://...
