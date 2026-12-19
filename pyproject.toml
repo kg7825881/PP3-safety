@@ -11,6 +11,9 @@ dependencies = [
     "numpy>=1.26,<3",
     "pydantic>=2.7",           # typed, validated configuration
     "pyyaml>=6.0",
+    "onnxruntime>=1.18",       # exported ONNX models on CPU (Linux / Docker path)
+    "coremltools>=8.0; sys_platform == 'darwin'",  # load CoreML models (Neural Engine)
+    "pillow>=10",              # CoreML image inputs
 ]
 
 [project.optional-dependencies]
