@@ -1,0 +1,10 @@
+# Export toolchain, kept apart from the runtime environment (see src/ppe_guard/export.py).
+# coremltools 9.0 is tested up to torch 2.7 and fails converting with NumPy >= 2.3.
+torch==2.7.0
+torchvision==0.22.0
+ultralytics==8.4.216
+coremltools==9.0
+numpy<2.3
+scikit-learn  # k-means weight palettization (8-bit CoreML)
+onnx
+onnxslim
