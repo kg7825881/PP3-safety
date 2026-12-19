@@ -18,3 +18,24 @@ source:
 output:
   display: true
   save_path: null
+  events_path: outputs/events.jsonl  # alerts as JSON lines
+
+tracker:                   # ByteTrack, people only (src/ppe_guard/tracking.py)
+  enabled: true
+  high_thresh: 0.5         # confident detections: matched first, may start new IDs
+  low_thresh: 0.1          # weaker detections only keep existing IDs alive
+  new_track_thresh: 0.6
+  max_lost_frames: 30      # ~1 s at 30 FPS: same ID if the person reappears
+
+rules:                     # src/ppe_guard/rules.py, docs/04-tracking-rules.md
+  grace_seconds: 3.0       # a violation must last this long to alert
+  clear_seconds: 1.0       # compliant this long ends the alert
+  min_violation_ratio: 0.6
+  forget_seconds: 2.0
+  # Zones use normalized coordinates (0-1). Empty list = whole frame, helmet + vest required.
+  # Example:
+  # zones:
+  #   - name: scaffold
+  #     polygon: [[0.0, 0.4], [0.6, 0.4], [0.6, 1.0], [0.0, 1.0]]
+  #     require: [helmet, vest]
+  zones: []
