@@ -1,0 +1,190 @@
+{
+  "split": "val",
+  "imgsz": 960,
+  "targets": {
+    "weights/ppe_yolo26n_960.pt": {
+      "person": {
+        "ap50": 0.957,
+        "recall_at_p90": 0.952
+      },
+      "helmet": {
+        "ap50": 0.897,
+        "recall_at_p90": 0.881
+      },
+      "vest": {
+        "ap50": 0.928,
+        "recall_at_p90": 0.935
+      },
+      "no_helmet": {
+        "ap50": 0.762,
+        "recall_at_p90": 0.693
+      },
+      "no_vest": {
+        "ap50": 0.738,
+        "recall_at_p90": 0.715
+      },
+      "mean_ap50": 0.856
+    },
+    "weights/ppe_yolo26n_960_nms_fp32.onnx": {
+      "person": {
+        "ap50": 0.963,
+        "recall_at_p90": 0.96
+      },
+      "helmet": {
+        "ap50": 0.899,
+        "recall_at_p90": 0.881
+      },
+      "vest": {
+        "ap50": 0.936,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.762,
+        "recall_at_p90": 0.698
+      },
+      "no_vest": {
+        "ap50": 0.736,
+        "recall_at_p90": 0.723
+      },
+      "mean_ap50": 0.859
+    },
+    "weights/ppe_yolo26n_960_nms_fp32.mlpackage@cpu_and_gpu": {
+      "person": {
+        "ap50": 0.963,
+        "recall_at_p90": 0.96
+      },
+      "helmet": {
+        "ap50": 0.899,
+        "recall_at_p90": 0.881
+      },
+      "vest": {
+        "ap50": 0.936,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.762,
+        "recall_at_p90": 0.698
+      },
+      "no_vest": {
+        "ap50": 0.736,
+        "recall_at_p90": 0.723
+      },
+      "mean_ap50": 0.859
+    },
+    "weights/ppe_yolo26n_960_nms_fp16.mlpackage@cpu_and_ne": {
+      "person": {
+        "ap50": 0.963,
+        "recall_at_p90": 0.96
+      },
+      "helmet": {
+        "ap50": 0.898,
+        "recall_at_p90": 0.878
+      },
+      "vest": {
+        "ap50": 0.937,
+        "recall_at_p90": 0.941
+      },
+      "no_helmet": {
+        "ap50": 0.769,
+        "recall_at_p90": 0.704
+      },
+      "no_vest": {
+        "ap50": 0.745,
+        "recall_at_p90": 0.723
+      },
+      "mean_ap50": 0.862
+    },
+    "weights/ppe_yolo26n_960_nms_w8.mlpackage@cpu_and_ne": {
+      "person": {
+        "ap50": 0.963,
+        "recall_at_p90": 0.958
+      },
+      "helmet": {
+        "ap50": 0.899,
+        "recall_at_p90": 0.884
+      },
+      "vest": {
+        "ap50": 0.937,
+        "recall_at_p90": 0.941
+      },
+      "no_helmet": {
+        "ap50": 0.77,
+        "recall_at_p90": 0.693
+      },
+      "no_vest": {
+        "ap50": 0.74,
+        "recall_at_p90": 0.723
+      },
+      "mean_ap50": 0.862
+    },
+    "weights/ppe_yolo26n_960_e2e_fp32.onnx": {
+      "person": {
+        "ap50": 0.951,
+        "recall_at_p90": 0.931
+      },
+      "helmet": {
+        "ap50": 0.901,
+        "recall_at_p90": 0.857
+      },
+      "vest": {
+        "ap50": 0.952,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.752,
+        "recall_at_p90": 0.637
+      },
+      "no_vest": {
+        "ap50": 0.786,
+        "recall_at_p90": 0.669
+      },
+      "mean_ap50": 0.868
+    },
+    "weights/ppe_yolo26n_960_e2e_fp16.mlpackage@cpu_and_ne": {
+      "person": {
+        "ap50": 0.952,
+        "recall_at_p90": 0.936
+      },
+      "helmet": {
+        "ap50": 0.898,
+        "recall_at_p90": 0.85
+      },
+      "vest": {
+        "ap50": 0.953,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.75,
+        "recall_at_p90": 0.631
+      },
+      "no_vest": {
+        "ap50": 0.785,
+        "recall_at_p90": 0.654
+      },
+      "mean_ap50": 0.868
+    },
+    "weights/ppe_yolo26n_960_e2e_w8.mlpackage@cpu_and_ne": {
+      "person": {
+        "ap50": 0.952,
+        "recall_at_p90": 0.931
+      },
+      "helmet": {
+        "ap50": 0.9,
+        "recall_at_p90": 0.857
+      },
+      "vest": {
+        "ap50": 0.953,
+        "recall_at_p90": 0.941
+      },
+      "no_helmet": {
+        "ap50": 0.74,
+        "recall_at_p90": 0.62
+      },
+      "no_vest": {
+        "ap50": 0.784,
+        "recall_at_p90": 0.638
+      },
+      "mean_ap50": 0.866
+    }
+  }
+}
