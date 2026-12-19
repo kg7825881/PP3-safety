@@ -63,3 +63,47 @@ class FrameResult:
     frame_index: int
     detections: list[Detection] = field(default_factory=list)
     timings: StageTimings = field(default_factory=StageTimings)
+
+
+@dataclass(frozen=True, slots=True)
+class Track:
+    """A person with an ID that stays the same across frames (tracking.py)."""
+
+    track_id: int
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    confidence: float
+    age_frames: int  # frames since this ID was first seen
+
+    @property
+    def foot(self) -> tuple[float, float]:
+        """Bottom-center: where the person stands. Used for zone membership."""
+        return ((self.x1 + self.x2) / 2, self.y2)
+
+
+@dataclass(frozen=True, slots=True)
+class PersonStatus:
+    """What the rules engine concluded about one tracked person in one frame."""
+
+    track: Track
+    zone: str | None                 # None = outside every zone (no rules apply)
+    head: str                        # "helmet", "no_helmet" or "unknown"
+    torso: str                       # "vest", "no_vest" or "unknown"
+    alerting: tuple[str, ...] = ()   # items with an active alert, e.g. ("helmet",)
+    pending: tuple[str, ...] = ()    # items violated but still inside the grace period
+
+
+@dataclass(frozen=True, slots=True)
+class ComplianceEvent:
+    """An alert opening ("violation") or closing ("resolved")."""
+
+    kind: str          # "violation" or "resolved"
+    track_id: int
+    item: str          # "helmet" or "vest"
+    zone: str
+    timestamp_s: float
+    frame_index: int
+    duration_s: float  # how long the violation had lasted when this event fired
+    reason: str = ""   # for "resolved": "compliant", "left_zone" or "track_lost"

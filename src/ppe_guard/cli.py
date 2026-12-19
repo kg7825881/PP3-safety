@@ -29,6 +29,10 @@ def _cmd_run(args: argparse.Namespace) -> None:
         cfg.source.max_frames = args.max_frames
     if args.no_display:
         cfg.output.display = False
+    if args.events is not None:
+        cfg.output.events_path = args.events
+    if args.no_tracking:
+        cfg.tracker.enabled = False
     run(cfg)
 
 
@@ -101,6 +105,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--save", help="Write annotated video to this .mp4 path")
     r.add_argument("--max-frames", type=int)
     r.add_argument("--no-display", action="store_true", help="Headless (no window)")
+    r.add_argument("--events", help="Append alerts to this JSON-lines file")
+    r.add_argument("--no-tracking", action="store_true", help="Detection only (Day 1 mode)")
     r.set_defaults(func=_cmd_run)
 
     b = sub.add_parser("benchmark", help="Measure latency across models/devices")

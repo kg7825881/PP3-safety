@@ -23,6 +23,12 @@ class VideoSource:
         if not self.cap.isOpened():
             raise RuntimeError(f"Could not open video source: {uri}")
         self.max_frames = max_frames
+        self.uri = uri
+
+    @property
+    def is_live(self) -> bool:
+        """Webcams and network streams run in real time; files can be processed faster."""
+        return self.uri.isdigit() or "://" in self.uri
 
     @property
     def fps(self) -> float:
