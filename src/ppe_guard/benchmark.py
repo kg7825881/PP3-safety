@@ -6,6 +6,9 @@ Method (what to say in an interview):
   3. Report mean, p50, p95, p99 and max of model latency, split into pre/infer/post.
   4. Throughput (FPS) = 1000 / mean latency of the model alone, single stream.
 
+Backends: .pt runs once per PyTorch device; .mlpackage once per CoreML compute-unit
+setting; .onnx once on ONNX Runtime CPU.
+
 Caveat on the stage split for GPU (MPS) runs: GPU work is queued asynchronously,
 so "inference" can return before the GPU finishes; the wait is then paid when
 results are copied to the CPU, which lands in "postprocess". The TOTAL is
@@ -17,6 +20,7 @@ from __future__ import annotations
 
 import json
 import platform
+import subprocess
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -55,6 +59,12 @@ def load_frames(source: str | None, n: int) -> list[np.ndarray]:
     if source is None:
         img = cv2.imread(str(ASSETS / "bus.jpg"))
         return [img] * n
+    if Path(source).is_dir():  # a folder of images, cycled to n frames
+        paths = sorted(p for p in Path(source).iterdir() if p.suffix.lower() in {".jpg", ".png"})
+        images = [cv2.imread(str(p)) for p in paths[:n]]
+        if not images:
+            raise RuntimeError(f"No images in {source}")
+        return [images[i % len(images)] for i in range(n)]
     cap = cv2.VideoCapture(source)
     frames: list[np.ndarray] = []
     while len(frames) < n:
@@ -68,8 +78,13 @@ def load_frames(source: str | None, n: int) -> list[np.ndarray]:
     return frames
 
 
-def bench_one(weights: str, device: str, frames: list[np.ndarray], image_size: int) -> BenchResult:
-    det = Detector(ModelConfig(weights=weights, device=device, image_size=image_size))
+def bench_one(
+    weights: str, device: str, frames: list[np.ndarray], image_size: int,
+    compute_units: str = "all",
+) -> BenchResult:
+    det = Detector(ModelConfig(
+        weights=weights, device=device, image_size=image_size, compute_units=compute_units
+    ))
     det.warmup(runs=10)
 
     total = LatencyTracker(window=len(frames))
@@ -101,8 +116,18 @@ def bench_one(weights: str, device: str, frames: list[np.ndarray], image_size: i
     )
 
 
+def power_source() -> str:
+    """'AC Power' or 'Battery Power' on macOS. Results on battery can differ."""
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=5)
+        return out.stdout.split("'")[1]
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return "unknown"
+
+
 def environment() -> dict[str, str]:
     return {
+        "power": power_source(),
         "machine": platform.machine(),
         "processor": platform.processor() or "unknown",
         "macos": platform.mac_ver()[0] or platform.platform(),
@@ -135,9 +160,18 @@ def run_benchmarks(
     image_size: int = 640,
     out_dir: str | Path = "benchmarks",
     tag: str = "baseline",
+    compute_units: list[str] | None = None,
 ) -> list[BenchResult]:
     frames = load_frames(source, runs)
-    results = [bench_one(w, d, frames, image_size) for w in weights for d in devices]
+    results = []
+    for w in weights:
+        if w.endswith(".mlpackage"):
+            for units in compute_units or ["all"]:
+                results.append(bench_one(w, "cpu", frames, image_size, units))
+        elif w.endswith(".onnx"):
+            results.append(bench_one(w, "cpu", frames, image_size))
+        else:
+            results.extend(bench_one(w, d, frames, image_size) for d in devices)
 
     env = environment()
     out = Path(out_dir)

@@ -1,23 +1,45 @@
 """Object detector: wraps a YOLO model behind a small, stable interface.
 
 The rest of the system only calls `Detector.predict(frame) -> FrameResult`.
-Today the backend is Ultralytics/PyTorch; on Day 5-6 we add CoreML and ONNX
-backends behind the same interface.
+The weights file decides the backend:
+  * .pt         -> Ultralytics/PyTorch on CPU or MPS (the GPU)
+  * .mlpackage  -> CoreML; `compute_units` picks CPU, GPU and/or Neural Engine
+  * .onnx       -> ONNX Runtime on CPU (portable: Linux, Docker)
+Exported backends use our own letterbox/decode (backends.py), so they need no PyTorch.
 """
 
 from __future__ import annotations
 
-import numpy as np
-from ultralytics import YOLO
+import time
 
+import cv2
+import numpy as np
+
+from ppe_guard import backends
 from ppe_guard.config import ModelConfig
-from ppe_guard.devices import resolve_device
 from ppe_guard.schema import Detection, FrameResult, StageTimings
 
 
 class Detector:
     def __init__(self, cfg: ModelConfig) -> None:
         self.cfg = cfg
+        self.backend = None
+        if backends.is_exported(cfg.weights):
+            self.backend = backends.load_backend(cfg.weights, cfg.compute_units)
+            if self.backend.image_size != cfg.image_size:
+                raise ValueError(
+                    f"{cfg.weights} was exported at {self.backend.image_size} px, "
+                    f"config says {cfg.image_size}"
+                )
+            self.class_names = self.backend.names
+            self.device = self.backend.device
+            self.half = False
+            return
+
+        from ultralytics import YOLO  # lazy: the exported path must not need PyTorch
+
+        from ppe_guard.devices import resolve_device
+
         self.device = resolve_device(cfg.device)
         # YOLO() downloads official weights by name (e.g. "yolo11n.pt") on first use,
         # or loads a local file (our fine-tuned PPE model later).
@@ -39,6 +61,8 @@ class Detector:
 
     def predict(self, frame: np.ndarray, frame_index: int = 0) -> FrameResult:
         """Detect objects in one BGR frame (OpenCV's channel order)."""
+        if self.backend is not None:
+            return self._predict_exported(frame, frame_index)
         kwargs: dict = {}
         if self.half:  # only pass when enabled; the flag is deprecated in Ultralytics 8.4
             kwargs["half"] = True
@@ -77,4 +101,22 @@ class Detector:
             inference_ms=speed.get("inference", 0.0),
             postprocess_ms=speed.get("postprocess", 0.0),
         )
+        return FrameResult(frame_index=frame_index, detections=detections, timings=timings)
+
+    def _predict_exported(self, frame: np.ndarray, frame_index: int) -> FrameResult:
+        # CoreML and ONNX Runtime calls block until results are ready, so unlike MPS
+        # these stage timings are exact.
+        t0 = time.perf_counter()
+        image, box = backends.letterbox(frame, self.cfg.image_size)
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        t1 = time.perf_counter()
+        rows = self.backend(image)
+        t2 = time.perf_counter()
+        if not self.backend.end2end:
+            rows = backends.nms(rows, self.cfg.conf_threshold, self.cfg.iou_threshold)
+        detections = backends.decode(
+            rows, box, frame.shape, self.cfg.conf_threshold, self.class_names, self.cfg.classes
+        )
+        t3 = time.perf_counter()
+        timings = StageTimings((t1 - t0) * 1000, (t2 - t1) * 1000, (t3 - t2) * 1000)
         return FrameResult(frame_index=frame_index, detections=detections, timings=timings)

@@ -7,6 +7,8 @@ import logging
 
 from ppe_guard.config import load_config
 
+COMPUTE_UNITS = ["cpu_only", "cpu_and_gpu", "cpu_and_ne", "all"]
+
 
 def _cmd_run(args: argparse.Namespace) -> None:
     from ppe_guard.pipeline import run  # lazy import: torch loads only when needed
@@ -19,6 +21,8 @@ def _cmd_run(args: argparse.Namespace) -> None:
         cfg.model.weights = args.weights
     if args.device is not None:
         cfg.model.device = args.device
+    if args.compute_units is not None:
+        cfg.model.compute_units = args.compute_units
     if args.save is not None:
         cfg.output.save_path = args.save
     if args.max_frames is not None:
@@ -38,6 +42,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> None:
         runs=args.runs,
         image_size=args.imgsz,
         tag=args.tag,
+        compute_units=args.compute_units,
     )
     for r in results:
         print(f"{r.weights:>12} {r.device:>4}  mean {r.mean_ms:6.2f} ms  "
@@ -92,6 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("-s", "--source", help="File path, URL, or webcam index (overrides config)")
     r.add_argument("-w", "--weights")
     r.add_argument("-d", "--device", choices=["auto", "cpu", "mps"])
+    r.add_argument("--compute-units", choices=COMPUTE_UNITS, help="CoreML models only")
     r.add_argument("--save", help="Write annotated video to this .mp4 path")
     r.add_argument("--max-frames", type=int)
     r.add_argument("--no-display", action="store_true", help="Headless (no window)")
@@ -102,10 +108,14 @@ def build_parser() -> argparse.ArgumentParser:
         "-w", "--weights", nargs="+", default=["weights/yolo11n.pt", "weights/yolo26n.pt"]
     )
     b.add_argument("-d", "--devices", nargs="+", default=["cpu", "mps"])
-    b.add_argument("-s", "--source", help="Video for frames (default: bundled image)")
+    b.add_argument("-s", "--source", help="Video or image folder (default: bundled image)")
     b.add_argument("--runs", type=int, default=200)
     b.add_argument("--imgsz", type=int, default=640)
     b.add_argument("--tag", default="baseline", help="Output file name in benchmarks/")
+    b.add_argument(
+        "--compute-units", nargs="+", choices=COMPUTE_UNITS, default=list(COMPUTE_UNITS),
+        help="CoreML models are benchmarked once per setting",
+    )
     b.set_defaults(func=_cmd_benchmark)
 
     d = sub.add_parser("prepare-data", help="Audit the PPE dataset and build splits")

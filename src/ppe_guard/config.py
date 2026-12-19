@@ -15,6 +15,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 Device = Literal["auto", "cpu", "mps"]
+ComputeUnits = Literal["all", "cpu_only", "cpu_and_gpu", "cpu_and_ne"]
 
 
 class ModelConfig(BaseModel):
@@ -30,6 +31,9 @@ class ModelConfig(BaseModel):
         None, description="Keep only these class ids (None = all)"
     )
     half: bool = Field(False, description="FP16 inference (ignored on CPU)")
+    compute_units: ComputeUnits = Field(
+        "all", description="CoreML only: where the model may run (cpu_and_ne = Neural Engine)"
+    )
 
 
 class SourceConfig(BaseModel):
