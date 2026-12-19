@@ -59,8 +59,8 @@ PyTorch with CoreML touches only the detector.
 | Data | `dataset.py` | Audit labels, leak-resistant splits | Day 3–4 ✅ |
 | Training | `train.py`, `evaluate.py` | Fine-tune, per-class metrics | Day 3–4 ✅ |
 | Export | `export.py`, `backends.py` | CoreML / ONNX export; runtime without PyTorch | Day 5–6 ✅ |
-| Tracker | `tracking.py` | ByteTrack: persistent IDs | Day 7–8 _(planned)_ |
-| Rules | `rules.py` | PPE-to-person association, zones, timers | Day 7–8 _(planned)_ |
+| Tracker | `tracking.py` | ByteTrack: persistent person IDs | Day 7–8 ✅ |
+| Rules | `rules.py` | PPE-to-person association, zones, timers, events | Day 7–8 ✅ |
 | API | `api/` | FastAPI REST + WebSocket stream | Day 9–10 _(planned)_ |
 | Dashboard | `dashboard/` | Live view, events, stats | Day 9–10 _(planned)_ |
 | Ops | `Dockerfile`, CI, Prometheus | Packaging, CI, monitoring | Day 11–12 _(planned)_ |
