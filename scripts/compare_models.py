@@ -16,10 +16,12 @@ from ppe_guard.dataset import TARGET_CLASSES, parse_labels
 from ppe_guard.detector import Detector
 
 
-def collect(weights: str, imgsz: int, split: str):
+def collect(weights: str, imgsz: int, split: str, compute_units: str = "all", conf: float = 0.01):
     """Per class: one (confidence, is_true_positive) array and one label count per image."""
     root = Path("data/datasets/ppe5")
-    det = Detector(ModelConfig(weights=weights, image_size=imgsz, conf_threshold=0.01))
+    det = Detector(ModelConfig(
+        weights=weights, image_size=imgsz, conf_threshold=conf, compute_units=compute_units
+    ))
     preds = {c: [] for c in TARGET_CLASSES}
     counts = {c: [] for c in TARGET_CLASSES}
     for path in sorted((root / "images" / split).iterdir()):
