@@ -58,7 +58,7 @@ PyTorch with CoreML touches only the detector.
 | Pipeline | `pipeline.py` | The real-time loop | Day 1 ✅ (synchronous) |
 | Data | `dataset.py` | Audit labels, leak-resistant splits | Day 3–4 ✅ |
 | Training | `train.py`, `evaluate.py` | Fine-tune, per-class metrics | Day 3–4 ✅ |
-| Export | `export.py` | CoreML / ONNX, FP16 / INT8 | Day 5–6 _(planned)_ |
+| Export | `export.py`, `backends.py` | CoreML / ONNX export; runtime without PyTorch | Day 5–6 ✅ |
 | Tracker | `tracking.py` | ByteTrack: persistent IDs | Day 7–8 _(planned)_ |
 | Rules | `rules.py` | PPE-to-person association, zones, timers | Day 7–8 _(planned)_ |
 | API | `api/` | FastAPI REST + WebSocket stream | Day 9–10 _(planned)_ |
@@ -75,17 +75,18 @@ PyTorch with CoreML touches only the detector.
   latency budget is tight. We will measure whether "small" is worth the extra cost.
 - **960 px input**: most missed violations were small objects. On validation it raised mAP50 from
   0.831 (640 px) to 0.875, still above 25 FPS on MPS (`docs/02-training.md` section 5).
-- **YOLO26 vs YOLO11**: YOLO26 is designed end-to-end **without NMS** (Non-Maximum
-  Suppression) post-processing, which simplifies export to CoreML/ONNX and removes a CPU-side
-  step. In PyTorch on the M3 the two are within noise (see `benchmarks/baseline.md`); the
-  decision is finalized after export benchmarks.
+- **YOLO26 vs YOLO11**: YOLO26 has two output heads: an NMS-free one (one box per object)
+  and a one-to-many one that needs NMS (Non-Maximum Suppression). Ultralytics 8.4.216 uses the
+  one-to-many head by default, so our training metrics describe that head. On validation the
+  NMS-free head found fewer violations at equal precision, so the deployed model keeps the
+  one-to-many head and runs NMS on the CPU (`docs/03-export.md`).
 
 ### 4.2 Hardware target: Apple Silicon, three compute units
 | Unit | Reached via | Expected role |
 |---|---|---|
 | CPU | PyTorch `cpu`, ONNX Runtime | Fallback, Docker/CI |
 | GPU | PyTorch `mps` | Training, development inference |
-| Neural Engine (ANE) | CoreML only | Production inference (fastest, most power-efficient) |
+| Neural Engine (ANE) | CoreML only | Production inference: 6.2 ms vs 17–25 ms PyTorch GPU (`docs/03-export.md`) |
 
 Docker on macOS runs a Linux VM that cannot see the GPU or ANE, so the **containerized**
 deployment uses ONNX Runtime on CPU, and the **native** deployment uses CoreML. This trade-off

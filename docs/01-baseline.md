@@ -59,8 +59,9 @@ reachable from PyTorch, only through CoreML (Day 5–6).
      rest), BGR→RGB, HWC→CHW, scale 0–255 → 0–1, move to device.
    - **inference**: forward pass through backbone (features) → neck (multi-scale fusion) →
      head (box + class predictions).
-   - **postprocess**: confidence filtering, NMS for YOLO11 (YOLO26 is NMS-free), and scaling
-     boxes back to original-frame coordinates.
+   - **postprocess**: confidence filtering, NMS, and scaling boxes back to original-frame
+     coordinates. (YOLO26 also has an NMS-free head, but Ultralytics uses its one-to-many head
+     plus NMS by default; see `docs/03-export.md`.)
    - We convert tensors to `Detection` objects with **one bulk `.cpu()` copy per tensor**,
      not one per box. Each GPU→CPU copy forces a sync, so this matters.
 
@@ -140,8 +141,9 @@ slower. For live CCTV at ≥ 25 FPS on edge hardware, one-stage is the right tra
 A detector outputs many overlapping boxes for the same object. Non-Maximum Suppression keeps
 the highest-confidence box and removes others whose IoU (overlap) exceeds a threshold. It's
 sequential, data-dependent work that runs outside the network graph, so it's awkward to
-export and accelerate. NMS-free models (YOLO26) learn to output one box per object, which
-makes the exported model a pure graph that runs fully on the accelerator.
+export and accelerate. NMS-free heads (YOLO26 has one) learn to output one box per object,
+which makes the exported model a pure graph that runs fully on the accelerator. On our data
+that head found fewer violations, so we kept NMS (`docs/03-export.md`).
 
 **Q: What is IoU?**
 Intersection over Union: overlap area divided by combined area of two boxes, from 0 to 1.
