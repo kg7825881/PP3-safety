@@ -18,6 +18,11 @@ source:
   uri: /videos/test_pan.mp4  # mounted file, or rtsp://... (a container has no webcam)
   max_frames: null
 
+service:
+  allow_stream_urls: true
+  max_upload_mb: 500
+  demo_video: /videos/test_pan.mp4
+
 output:
   display: false
   save_path: null

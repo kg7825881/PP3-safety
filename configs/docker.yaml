@@ -16,6 +16,11 @@ source:
   uri: /videos/test_pan.mp4  # mounted file, or rtsp://... (a container has no webcam)
   max_frames: null
 
+service:                   # dashboard sources (src/ppe_guard/service.py)
+  allow_stream_urls: true  # CCTV URLs; set false on a PUBLIC server (docs/07-sources.md)
+  max_upload_mb: 500
+  demo_video: /videos/test_pan.mp4
+
 output:
   display: false
   save_path: null
