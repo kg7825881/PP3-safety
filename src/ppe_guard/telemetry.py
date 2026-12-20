@@ -8,7 +8,9 @@ Two kinds:
     happen. Prometheus histograms are cumulative buckets, so percentiles can be computed
     over any time window and summed across cameras; the dashboard's percentiles cannot.
 
-Each service gets its own registry, so tests can create many services in one process.
+Each app gets its own registry, so tests can create many in one process. Metrics describe the
+source being analysed now; counters restart when the user switches source (Prometheus'
+rate() and increase() handle counter resets).
 
 Example queries:
   rate(ppe_frames_dropped_total[5m]) / rate(ppe_frames_captured_total[5m])   drop rate
@@ -18,6 +20,7 @@ Example queries:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
@@ -35,11 +38,17 @@ LATENCY_BUCKETS = (0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.075, 0.1, 0.2,
 class _ServiceCollector:
     """Reads the service's own counters when Prometheus scrapes."""
 
-    def __init__(self, service: LiveService) -> None:
-        self.service = service
+    def __init__(self, get_service: Callable[[], LiveService | None]) -> None:
+        self.get_service = get_service
 
     def collect(self):
-        s, g = self.service, self.service.grabber
+        s = self.get_service()
+        if s is None:  # idle: no source chosen yet
+            up = GaugeMetricFamily("ppe_source_up", "1 while the source delivers frames")
+            up.add_metric([], 0)
+            yield up
+            return
+        g = s.grabber
         for name, doc, value in (
             ("ppe_frames_captured", "Frames read from the source", g.captured),
             ("ppe_frames_dropped", "Frames replaced before processing (overload)", g.dropped),
@@ -62,7 +71,7 @@ class _ServiceCollector:
 
 
 class Telemetry:
-    def __init__(self, service: LiveService) -> None:
+    def __init__(self, get_service: Callable[[], LiveService | None]) -> None:
         self.registry = CollectorRegistry()
         self.model_latency = Histogram(
             "ppe_model_latency_seconds", "Detector time per frame (preprocess, model, NMS)",
@@ -75,7 +84,7 @@ class Telemetry:
         self.alerts = Counter(
             "ppe_alerts", "Compliance alerts raised", ["item", "zone"], registry=self.registry,
         )
-        self.registry.register(_ServiceCollector(service))
+        self.registry.register(_ServiceCollector(get_service))
 
     def observe_frame(self, model_ms: float, age_ms: float) -> None:
         self.model_latency.observe(model_ms / 1000)

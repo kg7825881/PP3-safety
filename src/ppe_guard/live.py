@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ppe_guard.video import VideoSource
+from ppe_guard.video import VideoSource, redact_url
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,8 +99,46 @@ class FrameGrabber:
                     break  # empty source, camera ended, or a file played once
                 offset = ts + 1 / source.fps
         except Exception as exc:  # surface to the API instead of dying silently
-            self.error = f"{type(exc).__name__}: {exc}"
+            # Never surface a camera password, whatever the library put in its message.
+            self.error = f"{type(exc).__name__}: {exc}".replace(self.uri, redact_url(self.uri))
         finally:
-            with self._cond:
-                self.finished = True
-                self._cond.notify_all()
+            self._finish()
+
+    def _finish(self) -> None:
+        with self._cond:
+            self.finished = True
+            self._cond.notify_all()
+
+
+class PushGrabber(FrameGrabber):
+    """Frames arrive from outside (a browser camera over WebSocket) instead of being read.
+
+    Same mailbox, same counters, so the processor and the stats don't know the difference.
+    Timestamps are seconds since the first frame: a camera is a live source.
+    """
+
+    def __init__(self, label: str = "browser camera") -> None:
+        super().__init__(label)
+        self._index = 0
+        self._t0: float | None = None
+
+    def start(self) -> PushGrabber:
+        return self  # no reading thread: push() is called by the WebSocket handler
+
+    def stop(self) -> None:
+        self._finish()
+
+    def push(self, image: np.ndarray) -> None:
+        now = time.monotonic()
+        if self._t0 is None:
+            self._t0 = now
+        elapsed = now - self._t0
+        self.size = (image.shape[1], image.shape[0])
+        self._put(CapturedFrame(image, self._index, elapsed, now))
+        self._index += 1
+        if elapsed > 0:
+            self.fps = self._index / elapsed
+
+    def close(self) -> None:
+        """The camera was turned off: the processor ends after the last frame."""
+        self._finish()

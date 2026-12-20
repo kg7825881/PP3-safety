@@ -39,15 +39,14 @@ def _cmd_run(args: argparse.Namespace) -> None:
 def _cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
 
-    from ppe_guard.service import LiveService, create_app
+    from ppe_guard.service import create_app
 
     cfg = load_config(args.config)
-    if args.source is not None:
-        cfg.source.uri = args.source
     if args.weights is not None:
         cfg.model.weights = args.weights
     cfg.output.display = False
-    app = create_app(cfg, LiveService(cfg, loop_source=not args.once))
+    # Without -s the server starts idle; the dashboard lets the user pick a source.
+    app = create_app(cfg, initial_source=args.source, loop_initial=not args.once)
     # Default host is localhost: there is no authentication yet (see docs/05-service.md).
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
@@ -127,7 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     sv = sub.add_parser("serve", help="Run the web service: API, live stream, dashboard")
     sv.add_argument("-c", "--config", default="configs/ppe.yaml")
-    sv.add_argument("-s", "--source", help="File path, URL, or webcam index (overrides config)")
+    sv.add_argument("-s", "--source",
+                    help="Start analysing this file, URL or webcam index at once "
+                         "(default: start idle, choose a source in the dashboard)")
     sv.add_argument("-w", "--weights")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)

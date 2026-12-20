@@ -11,6 +11,7 @@ before the rules see them.
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -36,22 +37,45 @@ class FrameOutput:
     logic_ms: float = 0.0
 
 
+def make_detector(cfg: AppConfig):
+    """The model, loaded and warmed up. With tracking on, it keeps weak detections too: the
+    tracker's second matching round uses them to keep IDs alive (tracking.py)."""
+    from ppe_guard.detector import Detector
+
+    model_cfg = cfg.model
+    if cfg.tracker.enabled:
+        low = min(cfg.model.conf_threshold, cfg.tracker.low_thresh)
+        model_cfg = cfg.model.model_copy(update={"conf_threshold": low})
+    detector = Detector(model_cfg)
+    detector.warmup()
+    return detector
+
+
+class SharedDetector:
+    """One model used by several sources (each with its own Monitor: own tracker, own rules).
+
+    Loading the model once saves memory and start-up time. Calls are serialized with a lock:
+    the accelerator runs one inference at a time anyway, and not every backend documents
+    concurrent calls as safe.
+    """
+
+    def __init__(self, detector) -> None:
+        self._detector = detector
+        self._lock = threading.Lock()
+        self.device = detector.device
+
+    def predict(self, frame, frame_index: int = 0):
+        with self._lock:
+            return self._detector.predict(frame, frame_index=frame_index)
+
+
 class Monitor:
     def __init__(self, cfg: AppConfig, detector=None, history: int = 500) -> None:
         """`detector` is anything with predict(frame, frame_index) -> FrameResult and a
         `device` attribute; tests pass a fake so they need no model weights."""
         self.cfg = cfg
         self.tracking = cfg.tracker.enabled
-        if detector is None:
-            from ppe_guard.detector import Detector
-
-            model_cfg = cfg.model
-            if self.tracking:
-                low = min(cfg.model.conf_threshold, cfg.tracker.low_thresh)
-                model_cfg = cfg.model.model_copy(update={"conf_threshold": low})
-            detector = Detector(model_cfg)
-            detector.warmup()
-        self.detector = detector
+        self.detector = detector if detector is not None else make_detector(cfg)
         self.device = detector.device
         self.tracker = ByteTracker(cfg.tracker) if self.tracking else None
         self.rules = RulesEngine(cfg.rules) if self.tracking else None

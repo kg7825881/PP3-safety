@@ -94,8 +94,23 @@ class RulesConfig(BaseModel):
     )
 
 
+class ServiceConfig(BaseModel):
+    """The web service's sources (service.py)."""
+
+    allow_stream_urls: bool = Field(
+        True,
+        description="Let dashboard users connect CCTV / IP-camera URLs (rtsp, http). Turn OFF "
+        "on a public server: users could make the server open any address (SSRF)",
+    )
+    max_upload_mb: int = Field(500, ge=1, description="Largest video a user may upload")
+    demo_video: str | None = Field(
+        "data/videos/test_pan.mp4", description="Offered as 'Demo video'; None hides it"
+    )
+
+
 class AppConfig(BaseModel):
     model: ModelConfig = ModelConfig()
+    service: ServiceConfig = ServiceConfig()
     source: SourceConfig = SourceConfig()
     output: OutputConfig = OutputConfig()
     tracker: TrackerConfig = TrackerConfig()

@@ -3,49 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PPE Guard</title>
+<title>PPE Guard: helmet and vest checks on video</title>
 <style>
   :root {
-    --bg: #101214; --panel: #181b1f; --line: #2a2f36; --text: #e8eaed; --muted: #8b939e;
-    --accent: #f5c400; --ok: #3ccf6e; --warn: #ff9f1a; --bad: #ff4d4f; --unknown: #c9b458;
+    --bg: #101214; --panel: #181b1f; --panel2: #1f2329; --line: #2a2f36; --text: #e8eaed;
+    --muted: #8b939e; --accent: #f5c400; --ok: #3ccf6e; --warn: #ff9f1a; --bad: #ff4d4f;
+    --unknown: #c9b458;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel2); color: var(--text); padding: 8px 14px; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent);
+                   font-weight: 600; }
+  button.danger { color: var(--bad); }
+  button:focus-visible, input:focus-visible, .tab:focus-visible, .drop:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=text] { font: inherit; width: 100%; padding: 9px 12px; border-radius: 8px;
+                     border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+
   header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
-           border-bottom: 1px solid var(--line); }
+           border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
   header h1 span { color: var(--accent); }
   .pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--line); }
   .pill.live { background: rgba(60,207,110,.15); color: var(--ok); }
+  .pill.done { background: rgba(245,196,0,.14); color: var(--accent); }
   .pill.down { background: rgba(255,77,79,.15); color: var(--bad); }
   header .meta { margin-left: auto; color: var(--muted); font-size: 12px; }
-  @media (max-width: 600px) { header .meta { display: none; } }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; }
-  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  header .guide-link { font-size: 13px; }
+  @media (max-width: 700px) { header .meta { display: none; } }
+
+  .wrap { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .intro { padding: 18px 20px; }
+  .intro h2 { margin: 0 0 4px; font-size: 20px; }
+  .intro p { margin: 0; color: var(--muted); max-width: 900px; }
+
+  /* source picker */
+  .tabs { display: flex; gap: 6px; padding: 10px 10px 0; flex-wrap: wrap;
+          border-bottom: 1px solid var(--line); }
+  .tab { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+         padding: 9px 12px; color: var(--muted); }
+  .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+  .tabpanel { padding: 16px; display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .tabpanel[hidden] { display: none; }
+  .tabpanel .text { flex: 1 1 340px; color: var(--muted); }
+  .tabpanel .text strong { color: var(--text); }
+  .tabpanel .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .drop { flex: 1 1 340px; border: 1.5px dashed var(--line); border-radius: 10px; padding: 22px;
+          text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--text); }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden;
+              margin-top: 10px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .note { font-size: 12px; color: var(--muted); }
+  .msg { font-size: 13px; margin-top: 6px; }
+  .msg.err { color: var(--bad); }
+  .current { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+             border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .current b { color: var(--text); font-weight: 600; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
   .video { position: relative; overflow: hidden; display: flex; align-items: center;
-           justify-content: center; min-height: 240px; background: #000; }
+           justify-content: center; min-height: 260px; background: #000; }
   .video img { width: 100%; height: auto; display: block; }
-  .video .empty { position: absolute; color: var(--muted); }
+  .video img:not([src]) { display: none; }
+  .video .empty { position: absolute; color: var(--muted); text-align: center; padding: 20px; }
   .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 16px; }
-  @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
   .kpi { padding: 12px 14px; }
-  .kpi .label { color: var(--muted); font-size: 12px; }
+  .kpi .label { color: var(--muted); font-size: 12px; cursor: help;
+                text-decoration: underline dotted var(--line); text-underline-offset: 3px; }
   .kpi .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums;
                 white-space: nowrap; }
   .kpi .value small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 2px; }
   .kpi .sub { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   .kpi.alarm .value { color: var(--bad); }
   aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted);
-             margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  h3.ph { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted);
+          margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line);
+          display: flex; align-items: center; gap: 8px; }
+  h3.ph .right { margin-left: auto; text-transform: none; letter-spacing: 0; }
   ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
   li { padding: 9px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px;
        align-items: center; }
   li:last-child { border-bottom: 0; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-  .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--line); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--line);
+         white-space: nowrap; }
   .tag.ok { color: var(--ok); } .tag.no { color: var(--bad); } .tag.unk { color: var(--unknown); }
   .grow { flex: 1; min-width: 0; }
   .when { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -53,6 +105,41 @@
   .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 2px 0; color: var(--muted);
             font-size: 12px; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* report */
+  .report-body { padding: 14px; }
+  .rkpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .rkpi { background: var(--panel2); border-radius: 8px; padding: 10px 12px; }
+  .rkpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rkpi .l { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td { font-variant-numeric: tabular-nums; }
+  .verdict { font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .verdict.violation { background: rgba(255,77,79,.15); color: var(--bad); }
+  .verdict.compliant { background: rgba(60,207,110,.15); color: var(--ok); }
+  .verdict.unclear { background: rgba(201,180,88,.15); color: var(--unknown); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+             gap: 10px; margin-top: 14px; }
+  .gallery figure { margin: 0; background: var(--panel2); border-radius: 8px; overflow: hidden; }
+  .gallery img { width: 100%; height: 180px; object-fit: cover; object-position: center top;
+                 display: block; background: #000; }  /* top: keep the head in view */
+  .gallery figcaption { padding: 6px 8px; font-size: 12px; }
+  .table-scroll { overflow-x: auto; }
+
+  /* guide */
+  .guide { padding: 6px 20px 20px; }
+  .guide h2 { font-size: 18px; margin: 14px 0 6px; }
+  .guide h4 { margin: 16px 0 4px; font-size: 14px; }
+  .guide p, .guide li { color: #c9ced6; }
+  .guide ul.plain { max-height: none; }
+  .guide ul.plain li { display: list-item; list-style: disc; margin-left: 18px; padding: 2px 0;
+                       border: 0; }
+  .guide .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                 gap: 4px 28px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+            margin-right: 6px; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -60,57 +147,427 @@
   <h1>PPE <span>Guard</span></h1>
   <span id="conn" class="pill">connecting…</span>
   <span class="meta" id="device"></span>
+  <a class="guide-link" href="#guide">How it works</a>
 </header>
-<main>
-  <section>
-    <div class="panel video">
-      <img id="frame" alt="Live annotated video">
-      <div class="empty" id="novideo">Waiting for video…</div>
+
+<div class="wrap">
+  <section class="panel intro" id="intro">
+    <h2>Check who is wearing a helmet and a safety vest</h2>
+    <p>Pick a video source below. PPE Guard finds every person, follows them from frame to
+      frame, and raises an alert when someone is missing a helmet or vest for more than a few
+      seconds. Boxes are drawn live on the video; a report lists everyone it saw.</p>
+  </section>
+
+  <!-- ---------- source picker ---------- -->
+  <section class="panel" aria-label="Choose a video source">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-upload" aria-controls="p-upload" aria-selected="true">Upload a video</button>
+      <button class="tab" role="tab" id="tab-camera" aria-controls="p-camera" aria-selected="false">Live camera</button>
+      <button class="tab" role="tab" id="tab-stream" aria-controls="p-stream" aria-selected="false">CCTV / IP camera</button>
+      <button class="tab" role="tab" id="tab-demo" aria-controls="p-demo" aria-selected="false">Demo video</button>
     </div>
-    <div class="legend">
-      <span><i class="dot" style="background:var(--bad)"></i>alert</span>
-      <span><i class="dot" style="background:var(--warn)"></i>violation, grace period</span>
-      <span><i class="dot" style="background:var(--ok)"></i>compliant</span>
-      <span><i class="dot" style="background:var(--unknown)"></i>not fully visible</span>
-      <span><i class="dot" style="background:#8a8a8a"></i>outside zones</span>
+
+    <div class="tabpanel" role="tabpanel" id="p-upload" aria-labelledby="tab-upload">
+      <div class="drop" id="drop" tabindex="0" role="button"
+           aria-label="Choose a video file to upload">
+        <div><strong>Drop a video here</strong> or click to choose a file</div>
+        <div class="note" id="uploadTypes">MP4, MOV, AVI, MKV or WebM</div>
+        <div class="progress" id="uploadProgress" hidden><i></i></div>
+        <div class="msg" id="uploadMsg" role="status"></div>
+      </div>
+      <input type="file" id="file" accept="video/*,.mp4,.mov,.m4v,.avi,.mkv,.webm" hidden>
+      <div class="text">
+        <strong>The video plays here with live detections</strong>, at its normal speed. When
+        it ends you get a report: everyone who appeared, whether they wore a helmet and vest,
+        and a photo of each alert.
+        <p class="note">The file is analysed on this server and deleted as soon as you choose
+          another source or stop. It is never kept or shared.</p>
+      </div>
     </div>
-    <div class="kpis">
-      <div class="panel kpi"><div class="label">Processing FPS</div>
-        <div class="value" id="fps">–</div><div class="sub" id="drops"></div></div>
-      <div class="panel kpi"><div class="label">Model p50</div>
-        <div class="value" id="model">–</div><div class="sub" id="modelp95"></div></div>
-      <div class="panel kpi"><div class="label">Frame age p95</div>
-        <div class="value" id="age">–</div><div class="sub">capture → published</div></div>
-      <div class="panel kpi"><div class="label">People in view</div>
-        <div class="value" id="people">–</div><div class="sub" id="zones"></div></div>
-      <div class="panel kpi" id="alertkpi"><div class="label">Active alerts</div>
-        <div class="value" id="alerts">–</div><div class="sub" id="raised"></div></div>
+
+    <div class="tabpanel" role="tabpanel" id="p-camera" aria-labelledby="tab-camera" hidden>
+      <div class="text">
+        <strong>Use this device's camera.</strong> Your browser will ask for permission. Frames
+        are sent to the PPE Guard server for analysis and the annotated result appears below;
+        nothing is recorded.
+        <div class="msg" id="cameraMsg" role="status"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="camStart">Start camera</button>
+        <button id="camStop" disabled>Stop camera</button>
+      </div>
+      <video id="camVideo" playsinline muted hidden></video>
+      <canvas id="camCanvas" hidden></canvas>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-stream" aria-labelledby="tab-stream" hidden>
+      <div class="text" style="flex-basis: 100%">
+        <div id="streamOn">
+          <strong>Connect a CCTV or IP camera</strong> by its stream address. Most cameras
+          offer RTSP; the exact path is in the camera's manual or app, for example
+          <code>rtsp://user:password@192.168.1.20:554/stream1</code>.
+          The camera must be reachable from the computer running PPE Guard.
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap: wrap">
+            <input type="text" id="streamUrl" placeholder="rtsp://user:password@camera-address:554/…"
+                   aria-label="Camera stream address" autocomplete="off" spellcheck="false"
+                   style="flex: 1 1 320px">
+            <button class="primary" id="streamGo">Connect</button>
+          </div>
+          <div class="msg" id="streamMsg" role="status"></div>
+          <p class="note">The password is used only to open the stream and is hidden
+            everywhere it is displayed.</p>
+        </div>
+        <div id="streamOff" hidden>
+          <strong>Camera addresses are turned off on this server.</strong> CCTV cameras are
+          usually on a private network that a public server cannot reach, and letting anyone
+          make a public server open any address is a security risk. Run PPE Guard on a computer
+          on the camera's network (see the README) to connect CCTV.
+        </div>
+      </div>
+    </div>
+
+    <div class="tabpanel" role="tabpanel" id="p-demo" aria-labelledby="tab-demo" hidden>
+      <div class="text">
+        <strong>A short street clip</strong>, played in a loop. Nobody in it wears PPE, so you
+        will see alerts appear after the grace period.
+        <div class="msg" id="demoMsg" role="status"></div>
+      </div>
+      <div class="actions"><button class="primary" id="demoGo">Play demo</button></div>
+    </div>
+
+    <div class="current" id="current">
+      <span id="currentText">No source yet. Choose one above.</span>
+      <button class="danger" id="stopSource" style="margin-left:auto" hidden>Stop analysis</button>
     </div>
   </section>
-  <aside>
-    <div class="panel"><h2>People</h2><ul id="peoplelist"></ul></div>
-    <div class="panel"><h2>Events</h2><ul id="events"></ul></div>
-  </aside>
-</main>
+
+  <!-- ---------- live view ---------- -->
+  <main>
+    <section>
+      <div class="panel video">
+        <img id="frame" alt="Annotated video: people with boxes and their helmet and vest status">
+        <div class="empty" id="novideo">Choose a source above to start.</div>
+      </div>
+      <div class="legend" aria-label="Box colours">
+        <span><i class="dot" style="background:var(--bad)"></i>alert: missing PPE</span>
+        <span><i class="dot" style="background:var(--warn)"></i>missing, within grace period</span>
+        <span><i class="dot" style="background:var(--ok)"></i>helmet and vest worn</span>
+        <span><i class="dot" style="background:var(--unknown)"></i>not fully visible</span>
+        <span><i class="dot" style="background:#8a8a8a"></i>outside the checked zones</span>
+      </div>
+      <div class="kpis">
+        <div class="panel kpi"><div class="label" title="Frames analysed per second. The source's own rate is below; frames that arrive while the model is busy are skipped, so the picture never falls behind.">Analysed FPS</div>
+          <div class="value" id="fps">–</div><div class="sub" id="drops"></div></div>
+        <div class="panel kpi"><div class="label" title="Time the AI model takes per frame (median). p95 = 95% of frames are faster than this.">Model time</div>
+          <div class="value" id="model">–</div><div class="sub" id="modelp95"></div></div>
+        <div class="panel kpi"><div class="label" title="How old a frame is when its result is ready: from capture to boxes drawn (95% of frames are faster).">Delay</div>
+          <div class="value" id="age">–</div><div class="sub">capture → result, p95</div></div>
+        <div class="panel kpi"><div class="label" title="People detected in the current frame.">People in view</div>
+          <div class="value" id="people">–</div><div class="sub" id="zones"></div></div>
+        <div class="panel kpi" id="alertkpi"><div class="label" title="People missing a helmet or vest right now, for longer than the grace period.">Active alerts</div>
+          <div class="value" id="alerts">–</div><div class="sub" id="raised"></div></div>
+      </div>
+    </section>
+    <aside>
+      <div class="panel"><h3 class="ph">People in view</h3><ul id="peoplelist"></ul></div>
+      <div class="panel"><h3 class="ph">Alerts</h3><ul id="events"></ul></div>
+    </aside>
+  </main>
+
+  <!-- ---------- report ---------- -->
+  <section class="panel" id="report" hidden aria-live="polite">
+    <h3 class="ph"><span id="reportTitle">Report</span>
+      <span class="right"><button id="reportDownload">Download report (JSON)</button></span></h3>
+    <div class="report-body">
+      <div class="rkpis" id="reportKpis"></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Person</th><th>Verdict</th><th>Helmet</th><th>Vest</th>
+          <th>Seen</th><th>Alerts</th></tr></thead>
+        <tbody id="reportPeople"></tbody>
+      </table></div>
+      <div class="gallery" id="gallery"></div>
+      <p class="note">People seen for under a second are left out (usually a detection
+        flicker). “Unclear” means the helmet or vest was rarely visible, for example when the
+        person faced away or was cut off by the frame edge.</p>
+    </div>
+  </section>
+
+  <!-- ---------- guide ---------- -->
+  <section class="panel guide" id="guide">
+    <h2>How PPE Guard works</h2>
+    <div class="cols">
+      <div>
+        <h4>1. Detect</h4>
+        <p>An AI model (YOLO26, trained on construction-site photos) finds five things in every
+          frame: <b>person</b>, <b>helmet</b>, <b>vest</b>, <b>head without helmet</b> and
+          <b>torso without vest</b>.</p>
+        <h4>2. Follow each person</h4>
+        <p>A tracker gives every person a number (<b>#1</b>, <b>#2</b>…) and keeps it while
+          they move, even if they are hidden for up to a second. That way an alert belongs to
+          a person, not to a single frame.</p>
+        <h4>3. Match equipment to the person</h4>
+        <p>A helmet counts for a person when it sits in the top part of their box (the head
+          area); a vest when it sits in the middle (the torso). The label on each box reads
+          <code>H:</code> helmet and <code>V:</code> vest: <b>OK</b> worn, <b>NO</b> missing,
+          <b>?</b> not visible (turned away, cut off or too small).</p>
+        <h4>4. Decide when to alert</h4>
+        <p>A single frame is not enough: detections flicker. An alert fires when an item is
+          missing for <b id="gGrace">3</b> seconds (in most of the frames where it is visible).
+          It ends after the item is seen for <b id="gClear">1</b> second, or when the person
+          leaves.</p>
+      </div>
+      <div>
+        <h4>Colours</h4>
+        <p><span class="swatch" style="background:var(--bad)"></span>Alert: missing PPE for longer than the grace period<br>
+           <span class="swatch" style="background:var(--warn)"></span>Missing, but still within the grace period<br>
+           <span class="swatch" style="background:var(--ok)"></span>Helmet and vest both worn<br>
+           <span class="swatch" style="background:var(--unknown)"></span>Not enough visible to decide<br>
+           <span class="swatch" style="background:#8a8a8a"></span>Outside the zones where PPE is required</p>
+        <h4>The numbers</h4>
+        <ul class="plain">
+          <li><b>Analysed FPS</b>: frames checked per second. When the computer is slower than
+            the camera, older frames are skipped so you always see the present.</li>
+          <li><b>Model time</b>: how long the AI takes per frame.</li>
+          <li><b>Delay</b>: from the moment a frame is captured until its result is shown.</li>
+          <li><b>Report</b>: people seen for over a second, a verdict for each, every alert
+            with a photo. “Compliance” = share of people judged who raised no alert.</li>
+        </ul>
+        <h4>Limits: what to keep in mind</h4>
+        <ul class="plain">
+          <li>It is an assistant, not a certification: check alerts before acting on them.</li>
+          <li>Small, distant or back-turned heads are harder: expect “?” or missed helmets.</li>
+          <li>Hats, hoods and hair can be mistaken for helmets, and bright jackets for vests.</li>
+          <li>Built and tested on construction-site photos; other settings may score lower.</li>
+        </ul>
+        <h4>Privacy</h4>
+        <p>Video is analysed in memory. Uploaded files are deleted when you stop or switch
+          source; camera frames are never saved. Alert records (time, person number, item,
+          no images) are written to the server's alert log.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c]));
+const fmtTime = (s) => { const m = Math.floor(s / 60); return `${m}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
 const color = (p) => !p.zone ? "#8a8a8a" : p.alerting.length ? "var(--bad)"
   : p.pending.length ? "var(--warn)"
   : (p.helmet === "helmet" && p.vest === "vest") ? "var(--ok)" : "var(--unknown)";
 const tag = (state, item) => {
   const cls = state === item ? "ok" : state === "no_" + item ? "no" : "unk";
-  const text = state === item ? "ok" : state === "no_" + item ? "missing" : "?";
+  const text = state === item ? "worn" : state === "no_" + item ? "missing" : "?";
   return `<span class="tag ${cls}">${item} ${text}</span>`;
 };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
-const fmtTime = (s) => { const m = Math.floor(s / 60); return `${m}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
+const KIND_NAMES = {demo: "Demo video", upload: "Uploaded video", camera: "Live camera",
+                    stream: "CCTV / IP camera", file: "Video file", device: "Webcam"};
 
-let lastUrl = null, retry = 500, events = [];
+let caps = null, source = null, lastUrl = null, retry = 500, events = [];
+let reportTimer = null, lastReport = null;
+
+/* ---------- tabs ---------- */
+const tabs = [...document.querySelectorAll(".tab")];
+function selectTab(tab) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute("aria-selected", on);
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute("aria-controls")).hidden = !on;
+  }
+}
+tabs.forEach((t, i) => {
+  t.addEventListener("click", () => selectTab(t));
+  t.addEventListener("keydown", (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; selectTab(n); n.focus(); }
+  });
+});
+selectTab(tabs[0]);
+
+async function api(path, options = {}) {
+  const res = await fetch(path, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `${res.status} ${res.statusText}`);
+  return body;
+}
+function say(id, text, isError = false) {
+  $(id).textContent = text; $(id).className = "msg" + (isError ? " err" : "");
+}
+
+/* ---------- capabilities ---------- */
+function applyCaps(c) {
+  caps = c;
+  $("uploadTypes").textContent = `${c.upload.types.map((t) => t.slice(1).toUpperCase()).join(", ")} · up to ${c.upload.max_mb} MB`;
+  $("streamOn").hidden = !c.stream_urls; $("streamOff").hidden = c.stream_urls;
+  $("demoGo").disabled = !c.demo;
+  if (!c.demo) say("demoMsg", "No demo video on this server.");
+  $("gGrace").textContent = c.rules.grace_seconds;
+  $("gClear").textContent = c.rules.clear_seconds;
+}
+
+/* ---------- upload ---------- */
+$("drop").addEventListener("click", () => $("file").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+$("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", (e) => {
+  e.preventDefault(); $("drop").classList.remove("over");
+  if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+});
+$("file").addEventListener("change", () => { if ($("file").files[0]) uploadFile($("file").files[0]); $("file").value = ""; });
+
+function uploadFile(file) {
+  if (caps && file.size > caps.upload.max_mb * 1024 * 1024) {
+    say("uploadMsg", `This file is ${(file.size / 1048576).toFixed(0)} MB; the limit is ${caps.upload.max_mb} MB.`, true);
+    return;
+  }
+  stopCamera();
+  const form = new FormData(); form.append("file", file);
+  const xhr = new XMLHttpRequest();               // XHR, not fetch: it reports upload progress
+  const bar = $("uploadProgress");
+  bar.hidden = false; bar.firstElementChild.style.width = "0";
+  say("uploadMsg", `Uploading ${file.name}…`);
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) bar.firstElementChild.style.width = `${(100 * e.loaded / e.total).toFixed(0)}%`;
+  };
+  xhr.onload = () => {
+    bar.hidden = true;
+    let body = {}; try { body = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status >= 400) say("uploadMsg", body.detail || "Upload failed.", true);
+    else say("uploadMsg", `Analysing ${file.name}. The report appears below when it ends.`);
+  };
+  xhr.onerror = () => { bar.hidden = true; say("uploadMsg", "Upload failed: connection lost.", true); };
+  xhr.open("POST", "/api/source/upload"); xhr.send(form);
+}
+
+/* ---------- browser camera ---------- */
+let camStream = null, camWs = null, camMaxSide = 1280;
+$("camStart").addEventListener("click", startCamera);
+$("camStop").addEventListener("click", () => stopCamera(true));
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    say("cameraMsg", "This browser cannot share a camera here. Camera access needs HTTPS, or the page opened as http://localhost.", true);
+    return;
+  }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia(
+      {video: {width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+  } catch (err) {
+    say("cameraMsg", err.name === "NotAllowedError"
+      ? "Camera permission was refused. Allow it in the browser's address bar and try again."
+      : `Could not open a camera: ${err.message}`, true);
+    return;
+  }
+  const video = $("camVideo");
+  video.srcObject = camStream; await video.play();
+  $("camStart").disabled = true; $("camStop").disabled = false;
+  say("cameraMsg", "Connecting…");
+  camWs = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/camera`);
+  camWs.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.type === "ready") { camMaxSide = d.max_side; say("cameraMsg", "Camera on: analysing live."); }
+    if (d.type === "ready" || d.type === "ack" || d.type === "error") sendCameraFrame();
+  };
+  camWs.onclose = () => stopCamera(false);
+}
+
+let camCanvas = null;
+async function sendCameraFrame() {
+  // Called once per server ack: one frame in flight, so the camera never builds a backlog.
+  if (!camWs || camWs.readyState !== WebSocket.OPEN) return;
+  const video = $("camVideo");
+  if (!video.videoWidth) { setTimeout(sendCameraFrame, 50); return; }
+  const scale = Math.min(1, camMaxSide / Math.max(video.videoWidth, video.videoHeight));
+  const w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);
+  // OffscreenCanvas encodes JPEG in steady ~10 ms; canvas.toBlob sometimes took 0.6-1 s
+  // in testing, which stalled the camera. toBlob stays as the fallback for older browsers.
+  if (!camCanvas || camCanvas.width !== w || camCanvas.height !== h) {
+    camCanvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(w, h) : $("camCanvas");
+    camCanvas.width = w; camCanvas.height = h;
+  }
+  camCanvas.getContext("2d").drawImage(video, 0, 0, w, h);
+  const blob = camCanvas.convertToBlob
+    ? await camCanvas.convertToBlob({type: "image/jpeg", quality: 0.8})
+    : await new Promise((resolve) => camCanvas.toBlob(resolve, "image/jpeg", 0.8));
+  if (blob && camWs?.readyState === WebSocket.OPEN) camWs.send(blob);
+}
+
+function stopCamera(byUser = false) {
+  if (camWs) { camWs.onclose = null; camWs.close(); camWs = null; }
+  if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+  $("camStart").disabled = false; $("camStop").disabled = true;
+  if (byUser) say("cameraMsg", "Camera off. The report below covers the session.");
+}
+
+/* ---------- CCTV / demo / stop ---------- */
+$("streamGo").addEventListener("click", async () => {
+  const url = $("streamUrl").value.trim();
+  if (!url) { say("streamMsg", "Enter the camera's stream address.", true); return; }
+  stopCamera();
+  say("streamMsg", "Connecting… (up to 8 seconds)");
+  try { await api("/api/source/stream", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({url})}); }
+  catch (err) { say("streamMsg", err.message, true); }
+});
+$("streamUrl").addEventListener("keydown", (e) => { if (e.key === "Enter") $("streamGo").click(); });
+$("demoGo").addEventListener("click", async () => {
+  stopCamera();
+  try { await api("/api/source/demo", {method: "POST"}); say("demoMsg", ""); }
+  catch (err) { say("demoMsg", err.message, true); }
+});
+$("stopSource").addEventListener("click", async () => {
+  stopCamera();
+  await api("/api/source/stop", {method: "POST"}).catch(() => {});
+});
+
+/* ---------- live view ---------- */
+function setPill(text, cls) { $("conn").textContent = text; $("conn").className = "pill " + cls; }
+
+function onSource(s) {
+  // A new source (or none): clear everything that belonged to the previous one.
+  const isNew = !source || !s || s.started_at !== source.started_at;
+  source = s;
+  if (isNew) {
+    events = []; renderEvents([]); renderPeople([]); lastReport = null;
+    $("report").hidden = true;
+    if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+    $("frame").removeAttribute("src");
+    $("novideo").style.display = "";
+    $("novideo").textContent = s ? "Starting…" : "Choose a source above to start.";
+    for (const id of ["fps", "model", "age", "alerts"]) $(id).textContent = "–";
+    for (const id of ["drops", "modelp95", "raised"]) $(id).textContent = "";
+  }
+  $("stopSource").hidden = !s;
+  $("stopSource").textContent = s?.state === "running" ? "Stop analysis"
+    : s?.kind === "upload" ? "Clear (delete file)" : "Clear";
+  if (!s) {
+    $("currentText").textContent = "No source yet. Choose one above.";
+    setPill("idle", ""); return;
+  }
+  const name = KIND_NAMES[s.kind] || s.kind;
+  const label = s.kind === "camera" || s.kind === "demo" ? "" : `: <b>${esc(s.label)}</b>`;
+  const state = {running: "analysing", finished: "finished", error: "failed"}[s.state];
+  $("currentText").innerHTML = `${esc(name)}${label} · ${state}${s.error ? ` (${esc(s.error)})` : ""}`;
+  if (s.state === "error") {
+    setPill("source failed", "down");
+    $("novideo").style.display = ""; $("novideo").textContent = `Could not read the source: ${s.error}`;
+    if (s.kind === "stream") say("streamMsg", `Could not open the stream. Check the address, user name and password, and that this computer can reach the camera. (${s.error})`, true);
+  } else if (s.state === "finished") {
+    setPill("finished", "done"); loadReport();
+  } else {
+    setPill("live", "live"); scheduleReport();
+  }
+}
 
 function renderStats(s) {
+  if (!s || s.state === "idle") return;
   $("device").textContent = `${s.device} · ${s.weights.split("/").pop()}`;
   $("fps").textContent = s.processing_fps.toFixed(1);
-  $("drops").textContent = `source ${s.source_fps} FPS · ${(100 * s.drop_rate).toFixed(1)}% dropped`;
+  $("drops").textContent = s.source_kind === "camera"
+    ? `camera ${s.source_fps.toFixed(0)} FPS sent`
+    : `source ${s.source_fps} FPS · ${(100 * s.drop_rate).toFixed(0)}% skipped`;
   $("model").innerHTML = `${s.model_ms.p50_ms.toFixed(1)}<small>ms</small>`;
   $("modelp95").textContent = `p95 ${s.model_ms.p95_ms.toFixed(1)} ms`;
   $("age").innerHTML = `${s.frame_age_ms.p95_ms.toFixed(0)}<small>ms</small>`;
@@ -120,23 +577,24 @@ function renderStats(s) {
 }
 
 function renderPeople(list) {
-  $("people").textContent = list.length;
-  $("zones").textContent = `${list.filter((p) => p.zone).length} inside zones`;
+  $("people").textContent = source ? list.length : "–";
+  $("zones").textContent = source ? `${list.filter((p) => p.zone).length} inside zones` : "";
   $("peoplelist").innerHTML = list.length ? list.map((p) => `
     <li><i class="dot" style="background:${color(p)}"></i>
-      <span class="grow">#${p.id} <span class="when">${esc(p.zone ?? "outside")}</span></span>
+      <span class="grow">#${p.id} <span class="when">${p.alerting.length ? "alert" : p.pending.length ? "grace period" : esc(p.zone ?? "outside zones")}</span></span>
       ${tag(p.helmet, "helmet")} ${tag(p.vest, "vest")}</li>`).join("")
-    : `<li class="empty-row">Nobody in view</li>`;
+    : `<li class="empty-row">${source ? "Nobody in view" : "No source"}</li>`;
 }
 
 function renderEvents(newOnes) {
   events = [...newOnes.slice().reverse(), ...events].slice(0, 100);
   $("events").innerHTML = events.length ? events.map((e) => `
     <li><i class="dot" style="background:${e.kind === "violation" ? "var(--bad)" : "var(--ok)"}"></i>
-      <span class="grow">#${e.track_id} ${e.kind === "violation" ? "no " + esc(e.item) : esc(e.item) + " resolved"}
-        <span class="when">${esc(e.zone)}${e.reason ? " · " + esc(e.reason) : ""}</span></span>
-      <span class="when">${fmtTime(e.timestamp_s)} · ${e.duration_s.toFixed(1)} s</span></li>`).join("")
+      <span class="grow">#${e.track_id} ${e.kind === "violation" ? "no " + esc(e.item) : esc(e.item) + " OK again"}
+        <span class="when">${e.reason ? esc(e.reason.replace("_", " ")) : esc(e.zone)}</span></span>
+      <span class="when" title="video time · how long it had lasted">${fmtTime(e.timestamp_s)} · ${e.duration_s.toFixed(1)} s</span></li>`).join("")
     : `<li class="empty-row">No alerts yet</li>`;
+  if (newOnes.some((e) => e.kind === "violation")) scheduleReport(true);
 }
 
 function connect() {
@@ -144,7 +602,7 @@ function connect() {
   // Ack each frame once it is decoded: the server then sends the next one (flow control).
   $("frame").onload = () => { if (ws.readyState === WebSocket.OPEN) ws.send("ack"); };
   ws.binaryType = "blob";
-  ws.onopen = () => { $("conn").textContent = "live"; $("conn").className = "pill live"; retry = 500; };
+  ws.onopen = () => { retry = 500; };
   ws.onmessage = (msg) => {
     if (typeof msg.data !== "string") {          // binary = the JPEG for the last metadata
       const url = URL.createObjectURL(msg.data);
@@ -155,18 +613,70 @@ function connect() {
       return;
     }
     const m = JSON.parse(msg.data);
+    if (m.type === "hello") { applyCaps(m.capabilities); return; }
+    if (m.type === "source") { onSource(m.source); return; }
     if (m.stats) renderStats(m.stats);
-    if (m.type === "frame") {
-      renderPeople(m.people);
-      if (m.events.length) renderEvents(m.events);
-    }
+    if (m.type === "frame") renderPeople(m.people);
+    if (m.events?.length) renderEvents(m.events);
   };
   ws.onclose = () => {                           // reconnect with backoff, capped at 5 s
-    $("conn").textContent = "reconnecting…"; $("conn").className = "pill down";
+    setPill("reconnecting…", "down");
     setTimeout(connect, retry); retry = Math.min(retry * 2, 5000);
   };
 }
-renderEvents([]);
+
+/* ---------- report ---------- */
+function scheduleReport(soon = false) {
+  // While a source runs, refresh the report every few seconds (sooner after a new alert).
+  if (reportTimer) return;
+  reportTimer = setTimeout(async () => {
+    reportTimer = null;
+    await loadReport();
+    if (source?.state === "running") scheduleReport();
+  }, soon ? 800 : 4000);
+}
+
+const ITEM_TEXT = {worn: ["ok", "worn"], missing: ["no", "missing"], "not visible": ["unk", "not visible"]};
+async function loadReport() {
+  let r;
+  try { r = await api("/api/summary"); } catch { return; }
+  if (!source || r.source.started_at !== source.started_at) return;
+  lastReport = r;
+  const finished = r.source.state !== "running";
+  $("report").hidden = false;
+  $("reportTitle").textContent = finished ? "Report: analysis complete" : "Report so far (updates live)";
+  const rate = r.compliance_rate === null ? "–" : `${Math.round(100 * r.compliance_rate)}%`;
+  $("reportKpis").innerHTML = [
+    [r.people_seen, "people seen"],
+    [r.people_compliant, "fully compliant"],
+    [r.people_violation, "with an alert"],
+    [r.people_unclear, "unclear (not visible)"],
+    [rate, "compliance"],
+    [`${r.alerts_by_item.helmet} / ${r.alerts_by_item.vest}`, "alerts: helmet / vest"],
+    [fmtTime(r.duration_s), "video analysed"],
+  ].map(([v, l]) => `<div class="rkpi"><div class="v">${esc(v)}</div><div class="l">${l}</div></div>`).join("");
+  const item = (x) => { const [cls, text] = ITEM_TEXT[x.status]; return `<span class="tag ${cls}">${text}</span>`; };
+  $("reportPeople").innerHTML = r.people.length ? r.people.map((p) => `
+    <tr><td>#${p.id}</td><td><span class="verdict ${p.verdict}">${p.verdict}</span></td>
+      <td>${item(p.items.helmet)}</td><td>${item(p.items.vest)}</td>
+      <td>${fmtTime(p.first_s)}–${fmtTime(p.last_s)}</td>
+      <td>${p.alerts.map((a) => `no ${esc(a.item)} at ${fmtTime(a.timestamp_s)}`).join(", ") || "–"}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="when">Nobody seen for more than a second yet.</td></tr>`;
+  const bust = encodeURIComponent(r.source.started_at);
+  $("gallery").innerHTML = r.events.filter((e) => e.snapshot).map((e) => `
+    <figure><img loading="lazy" src="/api/snapshots/${e.id}.jpg?s=${bust}" alt="Person #${e.track_id} without ${esc(e.item)} at ${fmtTime(e.timestamp_s)}">
+      <figcaption><b>#${e.track_id}</b> no ${esc(e.item)} · ${fmtTime(e.timestamp_s)}</figcaption></figure>`).join("");
+}
+
+$("reportDownload").addEventListener("click", () => {
+  if (!lastReport) return;
+  const blob = new Blob([JSON.stringify(lastReport, null, 2)], {type: "application/json"});
+  const a = Object.assign(document.createElement("a"),
+    {href: URL.createObjectURL(blob), download: `ppe-guard-report-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.json`});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+renderEvents([]); renderPeople([]);
 connect();
 </script>
 </body>
