@@ -1,0 +1,44 @@
+# PPE Guard - Docker / Linux, FAST profile: real time (30 FPS) on a 4-core CPU.
+# Trades accuracy for speed: val mean AP50 0.796 vs 0.855 for configs/docker.yaml (docs/06-ops.md).
+#   docker compose run, or: ... ppe-guard -c configs/docker-fast.yaml -s /videos/x.mp4
+# Every key is optional; missing keys use the defaults in src/ppe_guard/config.py.
+
+model:
+  # The 640-trained model, INT8 (ppe_guard.quantize), dynamic shape: 16:9 runs at 640x384
+  weights: weights/ppe_yolo26n_nms_int8_minmax_dyn.onnx
+  device: cpu
+  threads: 4               # = performance cores; all 8 cores was 3x SLOWER (docs/06-ops.md)
+  image_size: 640          # the size it was trained at
+  conf_threshold: 0.25     # favors recall; see docs/02-training.md section 5
+  iou_threshold: 0.5
+  classes: null            # all five PPE classes
+  half: false              # PyTorch only
+
+source:
+  uri: /videos/test_pan.mp4  # mounted file, or rtsp://... (a container has no webcam)
+  max_frames: null
+
+output:
+  display: false
+  save_path: null
+  events_path: outputs/events.jsonl  # alerts as JSON lines
+
+tracker:                   # ByteTrack, people only (src/ppe_guard/tracking.py)
+  enabled: true
+  high_thresh: 0.5         # confident detections: matched first, may start new IDs
+  low_thresh: 0.1          # weaker detections only keep existing IDs alive
+  new_track_thresh: 0.6
+  max_lost_frames: 30      # ~1 s at 30 FPS: same ID if the person reappears
+
+rules:                     # src/ppe_guard/rules.py, docs/04-tracking-rules.md
+  grace_seconds: 3.0       # a violation must last this long to alert
+  clear_seconds: 1.0       # compliant this long ends the alert
+  min_violation_ratio: 0.6
+  forget_seconds: 2.0
+  # Zones use normalized coordinates (0-1). Empty list = whole frame, helmet + vest required.
+  # Example:
+  # zones:
+  #   - name: scaffold
+  #     polygon: [[0.0, 0.4], [0.6, 0.4], [0.6, 1.0], [0.0, 1.0]]
+  #     require: [helmet, vest]
+  zones: []
