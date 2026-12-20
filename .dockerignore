@@ -1,0 +1,18 @@
+# Keep the build context small: only pyproject, README, src and configs are copied.
+.git
+.venv
+.venv-export
+.claude
+data
+weights
+runs
+outputs
+benchmarks
+docs
+notebooks
+scripts
+tests
+**/__pycache__
+*.egg-info
+.pytest_cache
+.ruff_cache
