@@ -88,9 +88,11 @@ docker compose up --build   # dashboard http://localhost:8000 · Prometheus http
 ```
 
 The image runs the ONNX model on CPU with no PyTorch (583 MB). Prometheus scrapes `/metrics`:
-frame flow, latency and frame-age histograms, alerts by item and zone. Two CPU findings:
-not padding 16:9 video to a square made the model 1.8× faster (mean AP50 −0.004), and in
-Docker, 4 ONNX threads were 3.2× faster than the default 8. Details: [docs/06-ops.md](docs/06-ops.md).
+frame flow, latency and frame-age histograms, alerts by item and zone. CPU findings:
+not padding 16:9 video to a square made the model 1.8× faster (mean AP50 −0.004); in
+Docker, 4 ONNX threads were 3.2× faster than the default 8; and a 640 px INT8 profile
+(`configs/docker-fast.yaml`) reaches **29.7 FPS on CPU** at −0.059 mean AP50.
+Details: [docs/06-ops.md](docs/06-ops.md).
 
 ## Compliance alerts
 
