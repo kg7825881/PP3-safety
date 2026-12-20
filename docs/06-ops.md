@@ -14,6 +14,8 @@ docker compose up --build   # dashboard http://localhost:8000 · Prometheus http
 | Runtime vs training dependencies | `pyproject.toml` | Serving needs only ONNX Runtime and OpenCV. PyTorch + Ultralytics moved to the `train` extra |
 | Dynamic-shape ONNX model | `export.py` (`fp32_dyn.onnx`), `backends.py` | A 16:9 frame runs at 960×544 instead of 960×960: 43% fewer pixels |
 | ONNX thread count | `config.py` (`model.threads`), `configs/docker.yaml` | In Docker on the M3, 4 threads was 3.2× faster than the default 8 |
+| INT8 quantization | `quantize.py` | Static INT8 convolutions, calibrated on 200 training images |
+| Fast profile | `configs/docker-fast.yaml` | 640 px INT8 model: 30 FPS on CPU, at an accuracy cost |
 | Prometheus `/metrics` | `telemetry.py`, `service.py` | Standard monitoring: rates, histograms, alerts by item and zone |
 | Docker image | `Dockerfile`, `.dockerignore` | Two-stage build, no PyTorch, headless OpenCV, non-root user, health check |
 | Compose stack | `docker-compose.yml`, `deploy/prometheus.yml` | Service + Prometheus with one command, ports bound to localhost |
@@ -73,9 +75,50 @@ encoding share the same 4 cores. **This is not real time at 30 FPS** on this mac
 power mode. But the design holds: with 60% of frames dropped, frames are still at most ~0.1 s old
 and the same 5 alerts fire, because the rules' timers use video time, not frame counts.
 
-Options for real time on CPU, not done yet: a model at 640 px (about 2.2× fewer pixels; the
-640-trained model's val mAP50 is 0.831 vs 0.875), INT8 static quantization with calibration
-images, or running detection every 2nd frame and letting the tracker fill the gaps.
+### 2.4 Reaching 30 FPS on CPU: where the time goes, then what it costs
+
+**Profile first** (`scripts/profile_frame.py`, in Docker, one frame at a time, p50): decode 0.6 ms,
+letterbox 0.3, **model 60.1**, NMS + decode 0.6, tracking + rules 0.5, drawing 0.4, JPEG 2.5.
+The model is 92% of the frame, so only a faster model can reach the 33 ms budget.
+
+**Every option, measured the same way** (`scripts/bench_onnx_variants.py` in Docker, model only, 4
+threads; accuracy on the validation set through our own pipeline; `benchmarks/docker_cpu_variants.json`):
+
+| Model | Input | p50 | Val mean AP50 | no_helmet recall @ P0.9 |
+|---|---|---|---|---|
+| 960-trained, FP32 (default) | 960×544 | 59.2 ms | **0.855** | **0.698** |
+| 960-trained, INT8 | 960×544 | 51.3 ms | 0.850 | 0.704 |
+| 960-trained, FP32, run at 640 | 640×384 | 27.6 ms | 0.800 | 0.587 |
+| 960-trained, INT8, run at 640 | 640×384 | 22.6 ms | 0.792 | 0.559 |
+| 640-trained, FP32 | 640×384 | 28.1 ms | 0.800 | 0.648 |
+| **640-trained, INT8 (fast profile)** | 640×384 | **18.6 ms** | 0.796 | 0.626 |
+
+What it shows:
+1. **Input size is the big lever:** 640 instead of 960 is 2.1× faster (2.25× fewer pixels).
+2. **INT8 helps less than expected:** 13–34% faster for −0.004 to −0.008 AP50. Only convolutions are
+   integer; the SiLU activations between them stay FP32 and are converted at every layer. I did not
+   profile how much time those conversions take.
+3. **At 640, use the model trained at 640:** same mean AP50 as the 960-trained one run at 640, but
+   better at the safety-critical class (no_helmet recall 0.648 vs 0.587). A model performs best at
+   the input size it was trained at.
+4. **The price of real time on CPU:** mean AP50 −0.059 and no_helmet recall −0.072 vs the default. Small,
+   distant heads are what a smaller input loses first.
+
+**The service in Docker** (30 FPS source, battery + Low Power Mode):
+
+| Config | Processed FPS | Dropped | Model p50 | Frame age p50 / p95 | Alerts on the clip |
+|---|---|---|---|---|---|
+| `docker.yaml` (accurate) | 13.4 | 56% | 77 ms | 100 / 175 ms | 5 |
+| `docker-fast.yaml` | **29.7** | **1.4%** | 25 ms | **27 / 41 ms** | 5 |
+
+Both are kept: the choice is a product decision, not a technical one. With a camera covering a
+wide area, small heads matter and the accurate profile (fewer frames, but better detection) is
+the safer choice; the alert rules need 3 s of evidence, and 13 FPS gives 40 frames of it. For close
+shots, such as a gate where workers walk past one by one, the fast profile is enough. On mains power
+or a faster CPU the accurate profile may itself reach 30 FPS; that was not measured.
+
+Not tried: running detection every other frame. A pipelined detector would compete for the same 4
+cores, and with a one-slot mailbox, a slow model already skips frames.
 
 ## 3. The Docker image
 
@@ -130,8 +173,8 @@ Each step was reproduced locally (a fresh virtualenv without PyTorch: 44 tests p
 image build and both checks pass). The workflow itself runs on GitHub after you push.
 
 ## 6. Limitations
-1. CPU real time at 960 px is not reached on this machine in Low Power Mode (12 of 30 FPS).
-   Docker numbers on mains power or on an x86 server were not measured.
+1. On CPU, 30 FPS needs the fast profile (640 px INT8, −0.059 mean AP50); the accurate profile ran
+   at 13 FPS. All measured on battery in Low Power Mode, not on mains power or an x86 server.
 2. No authentication or TLS, as on Days 9–10.
 3. No Grafana dashboard or alerting rules yet (Prometheus only).
 4. The image is built for the machine's own architecture (arm64 here); a multi-arch build
@@ -160,7 +203,16 @@ image alone isn't runnable; production would pull weights from a model registry 
 percentiles can't be combined across processes. Histogram buckets can be summed and turned into
 any percentile, over any window, for any number of cameras.
 
-**Q: Your container processes 12 of 30 frames per second. Is it broken?** No, it degrades as designed:
-it always works on the newest frame (age p50 90 ms), counts what it drops, and fires the same
-alerts, because rules use video time. To reach 30 FPS on CPU: a 640 px model, INT8 quantization,
-or detecting every other frame and letting the tracker fill the gaps.
+**Q: Your accurate container processes 13 of 30 frames per second. Is it broken?** No, it degrades as
+designed: it always works on the newest frame, counts what it drops, and fires the same alerts,
+because rules use video time.
+
+**Q: How did you get to 30 FPS on CPU?** Profile first: the model was 92% of each frame, so nothing
+else was worth optimizing. Then I measured six variants for speed and accuracy. Input size was the big
+lever (2.1×); INT8 added 1.5× on the 640 model. The fast profile runs at 29.7 FPS with 1.4% drops, at
+−0.059 mean AP50. I kept both profiles, because which one is right depends on the camera.
+
+**Q: Why did INT8 help so little at 960?** Only convolutions are integer; activations between them
+stay FP32, so every layer converts back and forth. Converting the SiLU activations too, or a
+quantization-aware model, may do better; I measured what I built rather than assuming the
+textbook 2–4×.
