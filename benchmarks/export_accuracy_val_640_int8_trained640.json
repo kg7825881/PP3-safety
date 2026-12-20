@@ -1,0 +1,29 @@
+{
+  "split": "val",
+  "imgsz": 640,
+  "targets": {
+    "weights/ppe_yolo26n_nms_int8_minmax_dyn.onnx": {
+      "person": {
+        "ap50": 0.932,
+        "recall_at_p90": 0.919
+      },
+      "helmet": {
+        "ap50": 0.836,
+        "recall_at_p90": 0.82
+      },
+      "vest": {
+        "ap50": 0.895,
+        "recall_at_p90": 0.891
+      },
+      "no_helmet": {
+        "ap50": 0.672,
+        "recall_at_p90": 0.626
+      },
+      "no_vest": {
+        "ap50": 0.645,
+        "recall_at_p90": 0.654
+      },
+      "mean_ap50": 0.796
+    }
+  }
+}

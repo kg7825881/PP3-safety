@@ -1,0 +1,116 @@
+{
+  "note": "Docker Desktop Linux arm64 VM on MacBook Air M3, battery + Low Power Mode, ONNX Runtime 4 threads; accuracy = validation set, our pipeline (scripts/check_export.py)",
+  "variants": [
+    {
+      "model": "weights/ppe_yolo26n_960_nms_fp32_dyn.onnx",
+      "input": [
+        544,
+        960
+      ],
+      "threads": 4,
+      "p50_ms": 59.2,
+      "p95_ms": 88.3,
+      "val_mean_ap50": 0.855,
+      "val_no_helmet_recall_at_p90": 0.698
+    },
+    {
+      "model": "weights/ppe_yolo26n_960_nms_int8_minmax_dyn.onnx",
+      "input": [
+        544,
+        960
+      ],
+      "threads": 4,
+      "p50_ms": 51.3,
+      "p95_ms": 64.8,
+      "val_mean_ap50": 0.85,
+      "val_no_helmet_recall_at_p90": 0.704
+    },
+    {
+      "model": "weights/ppe_yolo26n_960_at640_nms_fp32_dyn.onnx",
+      "input": [
+        384,
+        640
+      ],
+      "threads": 4,
+      "p50_ms": 27.6,
+      "p95_ms": 29.2,
+      "val_mean_ap50": 0.8,
+      "val_no_helmet_recall_at_p90": 0.587
+    },
+    {
+      "model": "weights/ppe_yolo26n_960_at640_nms_int8_minmax_dyn.onnx",
+      "input": [
+        384,
+        640
+      ],
+      "threads": 4,
+      "p50_ms": 22.6,
+      "p95_ms": 34.2,
+      "val_mean_ap50": 0.792,
+      "val_no_helmet_recall_at_p90": 0.559
+    },
+    {
+      "model": "weights/ppe_yolo26n_nms_fp32_dyn.onnx",
+      "input": [
+        384,
+        640
+      ],
+      "threads": 4,
+      "p50_ms": 28.1,
+      "p95_ms": 29.3,
+      "val_mean_ap50": 0.8,
+      "val_no_helmet_recall_at_p90": 0.648
+    },
+    {
+      "model": "weights/ppe_yolo26n_nms_int8_minmax_dyn.onnx",
+      "input": [
+        384,
+        640
+      ],
+      "threads": 4,
+      "p50_ms": 18.6,
+      "p95_ms": 30.0,
+      "val_mean_ap50": 0.796,
+      "val_no_helmet_recall_at_p90": 0.626
+    },
+    {
+      "model": "weights/ppe_yolo26n_nms_fp32_dyn.onnx",
+      "input": [
+        384,
+        640
+      ],
+      "threads": 4,
+      "p50_ms": 27.7,
+      "p95_ms": 29.4,
+      "val_mean_ap50": 0.8,
+      "val_no_helmet_recall_at_p90": 0.648
+    }
+  ],
+  "service_30fps_source": {
+    "configs/docker.yaml": {
+      "processed_fps": 13.4,
+      "drop_rate": 0.556,
+      "model_p50_ms": 76.6,
+      "frame_age_p50_ms": 99.6,
+      "frame_age_p95_ms": 174.9,
+      "alerts_raised": 5
+    },
+    "configs/docker-fast.yaml": {
+      "processed_fps": 29.7,
+      "drop_rate": 0.014,
+      "model_p50_ms": 25.5,
+      "frame_age_p50_ms": 26.9,
+      "frame_age_p95_ms": 41.5,
+      "alerts_raised": 5
+    }
+  },
+  "profile_960_fp32_ms_p50": {
+    "decode": 0.6,
+    "preprocess": 0.3,
+    "model": 60.1,
+    "nms_decode": 0.6,
+    "rules": 0.5,
+    "draw": 0.4,
+    "jpeg": 2.5
+  }
+}
