@@ -6,7 +6,7 @@ PPE Guard watches a video feed (CCTV, RTSP stream, webcam or file), detects work
 their protective equipment, tracks each person across frames, and raises an alert when
 someone is in a hazard zone without the required PPE for longer than a grace period.
 
-> Status: **Days 7–8 complete — person tracking, zones and timed compliance alerts.** See [Roadmap](#roadmap).
+> Status: **Days 9–10 complete — web service, live WebSocket stream and dashboard.** See [Roadmap](#roadmap).
 
 ---
 
@@ -68,6 +68,19 @@ Model latency on the M3 GPU went from 10.4 to 16.1 ms. Known limits: small viola
 often missed, the test set is small, and the dataset mixes real and generated images, so
 real-site accuracy is unproven. Details: [docs/02-training.md](docs/02-training.md).
 
+## Dashboard and API
+
+```bash
+.venv/bin/ppe-guard serve -c configs/ppe.yaml -s path/to/video.mp4   # http://127.0.0.1:8000
+```
+
+![PPE Guard dashboard](docs/images/dashboard.jpg)
+
+REST (`/api/stats`, `/api/people`, `/api/alerts`, `/api/events`), a WebSocket stream with flow
+control, and MJPEG (`/stream.mjpg`). At camera rate a viewer sees each frame about 20 ms after
+capture; under overload old frames are dropped, so latency stays bounded.
+Details: [docs/05-service.md](docs/05-service.md).
+
 ## Compliance alerts
 
 People get stable IDs (ByteTrack); helmets and vests are attached to the right person; an alert
@@ -122,6 +135,7 @@ Full table and methodology: [benchmarks/baseline.md](benchmarks/baseline.md) and
 - [Days 3–4 — Training and evaluation](docs/02-training.md) — data audit, results, error analysis, interview Q&A
 - [Days 5–6 — Export and backends](docs/03-export.md) — CoreML/ONNX, Neural Engine, YOLO26 heads, interview Q&A
 - [Days 7–8 — Tracking and rules](docs/04-tracking-rules.md) — ByteTrack, PPE association, zones, alert timing, interview Q&A
+- [Days 9–10 — Service and dashboard](docs/05-service.md) — threads, API, flow-controlled streaming, load test, interview Q&A
 
 ## Project layout
 
@@ -141,7 +155,7 @@ weights/ data/ outputs/   large/local files, git-ignored
 - [x] **Day 3–4** PPE dataset, fine-tune on MPS, evaluation (mAP, per-class recall)
 - [x] **Day 5–6** CoreML (Neural Engine) + ONNX export, FP16 / 8-bit, benchmark every backend
 - [x] **Day 7–8** Multi-object tracking (ByteTrack), zones, compliance rules, alerts
-- [ ] **Day 9–10** FastAPI service, WebSocket live stream, dashboard
+- [x] **Day 9–10** FastAPI service, WebSocket live stream, dashboard
 - [ ] **Day 11–12** Docker, GitHub Actions CI, Prometheus metrics, final docs
 
 ## Dataset credit
