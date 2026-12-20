@@ -6,7 +6,7 @@ PPE Guard watches a video feed (CCTV, RTSP stream, webcam or file), detects work
 their protective equipment, tracks each person across frames, and raises an alert when
 someone is in a hazard zone without the required PPE for longer than a grace period.
 
-> Status: **Days 9–10 complete — web service, live WebSocket stream and dashboard.** See [Roadmap](#roadmap).
+> Status: **All 12 days complete — detection, tracking, alerts, web service, Docker, CI and metrics.** See [Roadmap](#roadmap).
 
 ---
 
@@ -29,7 +29,7 @@ Requires macOS on Apple Silicon (Linux/CPU also works) and [uv](https://docs.ast
 
 ```bash
 uv venv --python 3.12
-uv pip install -e ".[dev]"
+uv pip install -e ".[train,dev]"   # runtime only (serve exported models): uv pip install -e .
 
 # Webcam (press q to quit)
 .venv/bin/ppe-guard run
@@ -80,6 +80,17 @@ REST (`/api/stats`, `/api/people`, `/api/alerts`, `/api/events`), a WebSocket st
 control, and MJPEG (`/stream.mjpg`). At camera rate a viewer sees each frame about 20 ms after
 capture; under overload old frames are dropped, so latency stays bounded.
 Details: [docs/05-service.md](docs/05-service.md).
+
+## Docker and monitoring (Linux, CPU)
+
+```bash
+docker compose up --build   # dashboard http://localhost:8000 · Prometheus http://localhost:9090
+```
+
+The image runs the ONNX model on CPU with no PyTorch (583 MB). Prometheus scrapes `/metrics`:
+frame flow, latency and frame-age histograms, alerts by item and zone. Two CPU findings:
+not padding 16:9 video to a square made the model 1.8× faster (mean AP50 −0.004), and in
+Docker, 4 ONNX threads were 3.2× faster than the default 8. Details: [docs/06-ops.md](docs/06-ops.md).
 
 ## Compliance alerts
 
@@ -136,14 +147,17 @@ Full table and methodology: [benchmarks/baseline.md](benchmarks/baseline.md) and
 - [Days 5–6 — Export and backends](docs/03-export.md) — CoreML/ONNX, Neural Engine, YOLO26 heads, interview Q&A
 - [Days 7–8 — Tracking and rules](docs/04-tracking-rules.md) — ByteTrack, PPE association, zones, alert timing, interview Q&A
 - [Days 9–10 — Service and dashboard](docs/05-service.md) — threads, API, flow-controlled streaming, load test, interview Q&A
+- [Days 11–12 — Docker, CI, metrics](docs/06-ops.md) — PyTorch-free image, faster CPU path, Prometheus, CI, interview Q&A
 
 ## Project layout
 
 ```
-configs/         YAML runtime configs
-src/ppe_guard/   the package (one module per pipeline stage)
-tests/           unit tests (no model weights needed -> fast in CI)
-scripts/         helper scripts (test video generation, later: dataset prep)
+configs/         YAML runtime configs (ppe.yaml: Mac / CoreML, docker.yaml: Linux / ONNX CPU)
+src/ppe_guard/   the package (one module per pipeline stage, service.py, dashboard/)
+tests/           unit tests (no model weights or PyTorch needed -> fast in CI)
+scripts/         measurement and evaluation scripts
+deploy/          Prometheus config (used by docker-compose.yml)
+.github/         CI workflow
 benchmarks/      committed benchmark results (JSON + Markdown)
 docs/            architecture and per-phase write-ups
 weights/ data/ outputs/   large/local files, git-ignored
@@ -156,7 +170,7 @@ weights/ data/ outputs/   large/local files, git-ignored
 - [x] **Day 5–6** CoreML (Neural Engine) + ONNX export, FP16 / 8-bit, benchmark every backend
 - [x] **Day 7–8** Multi-object tracking (ByteTrack), zones, compliance rules, alerts
 - [x] **Day 9–10** FastAPI service, WebSocket live stream, dashboard
-- [ ] **Day 11–12** Docker, GitHub Actions CI, Prometheus metrics, final docs
+- [x] **Day 11–12** Docker, GitHub Actions CI, Prometheus metrics, final docs
 
 ## Dataset credit
 
