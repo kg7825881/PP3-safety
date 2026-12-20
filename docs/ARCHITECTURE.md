@@ -55,14 +55,15 @@ PyTorch with CoreML touches only the detector.
 | Detector | `detector.py` | Model wrapper: `predict(frame) -> FrameResult` | Day 1 ✅ (PyTorch) |
 | Metrics | `metrics.py` | Rolling p50/p95 latency and FPS | Day 1 ✅ |
 | Benchmark | `benchmark.py` | Reproducible model × device latency study | Day 1 ✅ |
-| Pipeline | `pipeline.py` | The real-time loop | Day 1 ✅ (synchronous) |
+| Pipeline | `monitor.py`, `pipeline.py` | Per-frame logic; CLI loop (every frame) | Day 1 ✅, refactored Day 9 |
+| Live capture | `live.py` | Capture thread, one-slot mailbox, drops counted | Day 9–10 ✅ |
 | Data | `dataset.py` | Audit labels, leak-resistant splits | Day 3–4 ✅ |
 | Training | `train.py`, `evaluate.py` | Fine-tune, per-class metrics | Day 3–4 ✅ |
 | Export | `export.py`, `backends.py` | CoreML / ONNX export; runtime without PyTorch | Day 5–6 ✅ |
 | Tracker | `tracking.py` | ByteTrack: persistent person IDs | Day 7–8 ✅ |
 | Rules | `rules.py` | PPE-to-person association, zones, timers, events | Day 7–8 ✅ |
-| API | `api/` | FastAPI REST + WebSocket stream | Day 9–10 _(planned)_ |
-| Dashboard | `dashboard/` | Live view, events, stats | Day 9–10 _(planned)_ |
+| API | `service.py` | FastAPI REST, flow-controlled WebSocket, MJPEG | Day 9–10 ✅ |
+| Dashboard | `dashboard/index.html` | Live view, people, events, stats | Day 9–10 ✅ |
 | Ops | `Dockerfile`, CI, Prometheus | Packaging, CI, monitoring | Day 11–12 _(planned)_ |
 
 ## 4. Key design decisions
@@ -98,9 +99,11 @@ The model only answers "where are people / helmets / vests?". Whether a person i
 rules change without retraining; behavior is explainable and testable with plain unit tests.
 
 ### 4.4 Synchronous first, then a bounded queue
-Day 1's loop is single-threaded to establish an honest baseline. For live streams, capture
-and inference will run on separate threads connected by a **bounded queue that drops the
-oldest frame**: with a live camera, processing a stale frame is worse than skipping it.
+Day 1's loop is single-threaded to establish an honest baseline; the CLI still processes every
+frame of a file. The service (Day 9–10) runs capture and inference on separate threads joined by
+a **one-slot mailbox that drops the older frame**: with a live camera, processing a stale frame
+is worse than skipping it. The same rule applies at the other end: each WebSocket viewer may have
+at most 2 unacknowledged frames (`docs/05-service.md`).
 
 ## 5. Repository conventions
 - `src/` layout, installable package, CLI entry point `ppe-guard`.
