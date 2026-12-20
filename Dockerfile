@@ -2,8 +2,9 @@
 # Model weights and videos are NOT baked in; mount them (see docker-compose.yml).
 #
 #   docker build -t ppe-guard .
-#   docker run --rm -p 8000:8000 -v "$PWD/weights:/app/weights:ro" \
-#              -v "$PWD/data/videos:/videos:ro" ppe-guard -s /videos/test_pan.mp4
+#   docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD/weights:/app/weights:ro" \
+#              -v "$PWD/data/videos:/videos:ro" ppe-guard
+# then choose a source in the dashboard (demo, upload, camera, CCTV URL).
 
 # ---- build stage: resolve and install dependencies into a virtualenv ----
 FROM python:3.12-slim AS build
@@ -37,4 +38,3 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
 # Inside a container the server must listen on all interfaces to be reachable through the
 # published port. There is no authentication: publish it only on trusted networks.
 ENTRYPOINT ["ppe-guard", "serve", "-c", "configs/docker.yaml", "--host", "0.0.0.0"]
-CMD ["-s", "/videos/test_pan.mp4"]
