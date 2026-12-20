@@ -5,9 +5,9 @@ services:
   ppe-guard:
     build: .
     image: ppe-guard:latest
-    # Accurate profile (default config). For 30 FPS on CPU at lower accuracy, use:
-    # command: ["-c", "configs/docker-fast.yaml", "-s", "/videos/test_pan.mp4"]
-    command: ["-s", "/videos/test_pan.mp4"]
+    # Starts idle: choose a source in the dashboard. Accurate profile (default config);
+    # for 30 FPS on CPU at lower accuracy, uncomment:
+    # command: ["-c", "configs/docker-fast.yaml"]
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - ./weights:/app/weights:ro
