@@ -15,12 +15,15 @@ dependencies = [
     "coremltools>=8.0; sys_platform == 'darwin'",  # load CoreML models (Neural Engine)
     "pillow>=10",              # CoreML image inputs
     "scipy>=1.11",             # Hungarian matching in the tracker
+    "fastapi>=0.110",          # REST + WebSocket API
+    "uvicorn[standard]>=0.29", # ASGI server (websockets support included)
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    "httpx>=0.27",             # FastAPI TestClient
 ]
 
 [project.scripts]
