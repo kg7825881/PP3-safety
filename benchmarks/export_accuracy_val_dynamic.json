@@ -1,0 +1,52 @@
+{
+  "split": "val",
+  "imgsz": 960,
+  "targets": {
+    "weights/ppe_yolo26n_960_nms_fp32.onnx": {
+      "person": {
+        "ap50": 0.963,
+        "recall_at_p90": 0.96
+      },
+      "helmet": {
+        "ap50": 0.899,
+        "recall_at_p90": 0.881
+      },
+      "vest": {
+        "ap50": 0.936,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.762,
+        "recall_at_p90": 0.698
+      },
+      "no_vest": {
+        "ap50": 0.736,
+        "recall_at_p90": 0.723
+      },
+      "mean_ap50": 0.859
+    },
+    "weights/ppe_yolo26n_960_nms_fp32_dyn.onnx": {
+      "person": {
+        "ap50": 0.954,
+        "recall_at_p90": 0.952
+      },
+      "helmet": {
+        "ap50": 0.897,
+        "recall_at_p90": 0.881
+      },
+      "vest": {
+        "ap50": 0.928,
+        "recall_at_p90": 0.938
+      },
+      "no_helmet": {
+        "ap50": 0.765,
+        "recall_at_p90": 0.698
+      },
+      "no_vest": {
+        "ap50": 0.729,
+        "recall_at_p90": 0.715
+      },
+      "mean_ap50": 0.855
+    }
+  }
+}

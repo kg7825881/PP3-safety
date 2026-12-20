@@ -1,0 +1,30 @@
+{
+  "source": "data/videos/test_pan.mp4",
+  "frame_size": [
+    960,
+    540
+  ],
+  "models": {
+    "weights/ppe_yolo26n_960_nms_fp32.onnx@threads=default": {
+      "p50_ms": 107.6,
+      "p95_ms": 114.9,
+      "fps": 9.2
+    },
+    "weights/ppe_yolo26n_960_nms_fp32.onnx@threads=4": {
+      "p50_ms": 108.6,
+      "p95_ms": 141.5,
+      "fps": 8.7
+    },
+    "weights/ppe_yolo26n_960_nms_fp32_dyn.onnx@threads=default": {
+      "p50_ms": 58.6,
+      "p95_ms": 68.5,
+      "fps": 16.5
+    },
+    "weights/ppe_yolo26n_960_nms_fp32_dyn.onnx@threads=4": {
+      "p50_ms": 62.7,
+      "p95_ms": 107.4,
+      "fps": 14.2
+    }
+  },
+  "power": "battery"
+}

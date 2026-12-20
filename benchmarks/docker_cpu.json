@@ -1,0 +1,11 @@
+{
+  "note": "Docker Desktop (Linux arm64 VM, 8 vCPUs, 8 GB) on MacBook Air M3, battery, Low Power Mode on",
+  "model": "weights/ppe_yolo26n_960_nms_fp32_dyn.onnx, input 960x544",
+  "onnx_only_p50_ms_by_threads": {"default (8)": 143.1, "2": 84.9, "4": 44.6, "8": 151.3},
+  "service_30fps_source": {
+    "threads_default": {"processing_fps": 6.2, "drop_rate": 0.789, "model_p50_ms": 157.2},
+    "threads_4": {"processing_fps": 12.0, "drop_rate": 0.602, "model_p50_ms": 69.6,
+                  "frame_age_p50_ms": 89.8, "frame_age_p95_ms": 120.7, "alerts_raised": 5}
+  },
+  "image_size": "583MB, no PyTorch"
+}
