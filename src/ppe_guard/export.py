@@ -22,11 +22,13 @@ from pathlib import Path
 
 # name suffix -> (format, quantize). quantize: None = FP32, 16 = FP16 weights and compute,
 # 8 = 8-bit k-means palettized WEIGHTS (compute is still FP16; the file gets smaller).
+# "dyn" = dynamic input shape: the runtime pads only to a multiple of 32 instead of a square.
 VARIANTS: dict[str, tuple[str, int | None]] = {
     "fp32.mlpackage": ("coreml", None),
     "fp16.mlpackage": ("coreml", 16),
     "w8.mlpackage": ("coreml", 8),
     "fp32.onnx": ("onnx", None),
+    "fp32_dyn.onnx": ("onnx", None),
 }
 
 
@@ -47,7 +49,7 @@ def export(
             # nms=False selects the NMS-free head; None exports raw one-to-many candidates.
             YOLO(weights).export(
                 format=fmt, imgsz=image_size, nms=False if head == "e2e" else None,
-                quantize=quantize,
+                quantize=quantize, **({"dynamic": True} if "dyn" in variant else {}),
             )
         )
         if target.exists():

@@ -25,7 +25,7 @@ class Detector:
         self.cfg = cfg
         self.backend = None
         if backends.is_exported(cfg.weights):
-            self.backend = backends.load_backend(cfg.weights, cfg.compute_units)
+            self.backend = backends.load_backend(cfg.weights, cfg.compute_units, cfg.threads)
             if self.backend.image_size != cfg.image_size:
                 raise ValueError(
                     f"{cfg.weights} was exported at {self.backend.image_size} px, "
@@ -107,7 +107,7 @@ class Detector:
         # CoreML and ONNX Runtime calls block until results are ready, so unlike MPS
         # these stage timings are exact.
         t0 = time.perf_counter()
-        image, box = backends.letterbox(frame, self.cfg.image_size)
+        image, box = backends.letterbox(frame, self.cfg.image_size, auto=self.backend.dynamic)
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         t1 = time.perf_counter()
         rows = self.backend(image)

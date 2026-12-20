@@ -3,7 +3,9 @@
 Exported models contain only the network. Everything around it is ours:
 
     frame (BGR, any size)
-      -> letterbox: resize keeping aspect ratio, pad to a square of gray (114)
+      -> letterbox: resize keeping aspect ratio, pad with gray (114) to a square, or, for
+         models with a dynamic input shape, only up to a multiple of 32 (a 16:9 frame at
+         960 becomes 960x544: 43% fewer pixels than 960x960)
       -> model, one of two YOLO26 heads:
            NMS-free ("end2end"): (1, 300, 6) final rows x1, y1, x2, y2, score, class
            one-to-many: (1, 4 + classes, N) candidates cx, cy, w, h, score per class -> nms()
@@ -36,9 +38,13 @@ class Letterbox:
     pad_y: int
 
 
-def letterbox(frame: np.ndarray, size: int) -> tuple[np.ndarray, Letterbox]:
+def letterbox(
+    frame: np.ndarray, size: int, auto: bool = False, stride: int = 32
+) -> tuple[np.ndarray, Letterbox]:
     """Resize the longer side to `size`, keep the aspect ratio, center it on gray padding.
 
+    auto=False pads to a size x size square (fixed-shape models). auto=True pads each side
+    only to the next multiple of `stride`, as Ultralytics does for rectangular inference.
     Rounding follows Ultralytics' LetterBox so inputs match what the model saw in training.
     """
     h, w = frame.shape[:2]
@@ -46,7 +52,10 @@ def letterbox(frame: np.ndarray, size: int) -> tuple[np.ndarray, Letterbox]:
     new_w, new_h = round(w * scale), round(h * scale)
     if (new_w, new_h) != (w, h):
         frame = cv2.resize(frame, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
-    dw, dh = (size - new_w) / 2, (size - new_h) / 2
+    dw, dh = (size - new_w), (size - new_h)
+    if auto:
+        dw, dh = dw % stride, dh % stride
+    dw, dh = dw / 2, dh / 2
     top, bottom = round(dh - 0.1), round(dh + 0.1)
     left, right = round(dw - 0.1), round(dw + 0.1)
     out = cv2.copyMakeBorder(
@@ -134,6 +143,7 @@ class CoreMLBackend:
         self.input_name = spec.input[0].name
         self.output_name = spec.output[0].name
         self.image_size = spec.input[0].type.imageType.width
+        self.dynamic = False
         self.device = f"coreml:{compute_units}"
 
     def __call__(self, image_rgb: np.ndarray) -> np.ndarray:
@@ -160,7 +170,11 @@ class OnnxBackend:
         self.names = _parse_names(meta.get("names"))
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
-        self.image_size = int(inp.shape[2])
+        # Dynamic export: height/width are symbolic names; the trained size is in metadata.
+        self.dynamic = not isinstance(inp.shape[2], int)
+        self.image_size = (
+            max(ast.literal_eval(meta["imgsz"])) if self.dynamic else int(inp.shape[2])
+        )
         self.device = "onnxruntime:cpu"
 
     def __call__(self, image_rgb: np.ndarray) -> np.ndarray:
@@ -173,10 +187,10 @@ def is_exported(weights: str) -> bool:
     return Path(weights).suffix in {".mlpackage", ".onnx"}
 
 
-def load_backend(weights: str, compute_units: str = "all"):
+def load_backend(weights: str, compute_units: str = "all", threads: int | None = None):
     suffix = Path(weights).suffix
     if suffix == ".mlpackage":
         return CoreMLBackend(weights, compute_units)
     if suffix == ".onnx":
-        return OnnxBackend(weights)
+        return OnnxBackend(weights, threads)
     raise ValueError(f"Not an exported model: {weights}")

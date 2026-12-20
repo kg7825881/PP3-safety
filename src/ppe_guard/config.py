@@ -34,6 +34,11 @@ class ModelConfig(BaseModel):
     compute_units: ComputeUnits = Field(
         "all", description="CoreML only: where the model may run (cpu_and_ne = Neural Engine)"
     )
+    threads: int | None = Field(
+        None, ge=1,
+        description="ONNX Runtime only: CPU threads (None = all cores). On CPUs with "
+        "performance + efficiency cores, set it to the number of performance cores",
+    )
 
 
 class SourceConfig(BaseModel):

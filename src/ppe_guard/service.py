@@ -14,6 +14,7 @@ events are never skipped (each viewer tracks the last event id it has received).
 Endpoints:
   GET  /                 dashboard (static HTML)
   GET  /health           liveness: 200 ok, 503 if capture failed
+  GET  /metrics          Prometheus metrics (telemetry.py)
   GET  /api/stats        FPS, latency percentiles, frame age, drops, people, alerts
   GET  /api/people       people in view now, with helmet/vest state
   GET  /api/alerts       alerts currently open
@@ -37,12 +38,13 @@ from pathlib import Path
 
 import cv2
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from ppe_guard.config import AppConfig
 from ppe_guard.live import FrameGrabber
 from ppe_guard.metrics import LatencyTracker
 from ppe_guard.monitor import Monitor
+from ppe_guard.telemetry import CONTENT_TYPE, Telemetry
 from ppe_guard.video import VideoSource
 
 log = logging.getLogger(__name__)
@@ -82,6 +84,7 @@ class LiveService:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._new_frame: asyncio.Event | None = None
         self._events_file = None
+        self.telemetry = Telemetry(self)
 
     # ---------- lifecycle ----------
     def start(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -119,7 +122,9 @@ class LiveService:
                                        [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
                 jpeg = buf.tobytes() if ok else None
             self.processing.record((time.perf_counter() - t0) * 1000)
-            self.frame_age.record((time.monotonic() - frame.captured_at) * 1000)
+            age_ms = (time.monotonic() - frame.captured_at) * 1000
+            self.frame_age.record(age_ms)
+            self.telemetry.observe_frame(out.model_ms, age_ms)
             meta = {
                 "frame_index": frame.index,
                 "timestamp_s": round(frame.timestamp_s, 3),
@@ -137,6 +142,7 @@ class LiveService:
             self._event_id += 1
             ev = {"id": self._event_id, **ev}
             self._events.append(ev)
+        self.telemetry.observe_event(ev)
         level = logging.WARNING if ev["kind"] == "violation" else logging.INFO
         log.log(level, "event %s", ev)
         if self._events_file:
@@ -224,6 +230,10 @@ def create_app(cfg: AppConfig, service: LiveService | None = None) -> FastAPI:
         body = {"status": "ok" if ok else "error", "error": s.grabber.error,
                 "source_finished": s.grabber.finished, "frames_processed": s.monitor.frames}
         return JSONResponse(body, status_code=200 if ok else 503)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(svc().telemetry.render(), media_type=CONTENT_TYPE)
 
     @app.get("/api/stats")
     def stats():
