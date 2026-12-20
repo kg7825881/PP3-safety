@@ -1,7 +1,7 @@
 # PPE Guard — Architecture
 
-This document describes the complete target system. Sections marked _(planned)_ are built
-in later phases; each phase gets its own write-up in `docs/NN-*.md`.
+This document describes the whole system. Each phase has its own write-up in `docs/NN-*.md`;
+the one part still marked _(planned)_ is a persistent event store.
 
 ## 1. Problem statement
 
@@ -35,9 +35,9 @@ existing cameras into a continuous, automatic compliance monitor.
             ┌─────────────────────────────┬──────────────────────────────────┤
             ▼                             ▼                                  ▼
    ┌─────────────────┐         ┌────────────────────┐            ┌────────────────────┐
-   │ Annotated video │         │  Event store /     │            │ Metrics (Prometheus│
-   │ (WebSocket MJPEG│         │  alert queue       │            │ FPS, latency, GPU, │
-   │  → dashboard)   │         │  (planned)         │            │ alert counts)      │
+   │ Annotated video │         │  events.jsonl +    │            │ Metrics (Prometheus│
+   │ (WebSocket MJPEG│         │  /api/events; DB / │            │ /metrics: frames,  │
+   │  → dashboard)   │         │  queue (planned)   │            │ latency, alerts)   │
    └─────────────────┘         └────────────────────┘            └────────────────────┘
 ```
 
@@ -64,7 +64,7 @@ PyTorch with CoreML touches only the detector.
 | Rules | `rules.py` | PPE-to-person association, zones, timers, events | Day 7–8 ✅ |
 | API | `service.py` | FastAPI REST, flow-controlled WebSocket, MJPEG | Day 9–10 ✅ |
 | Dashboard | `dashboard/index.html` | Live view, people, events, stats | Day 9–10 ✅ |
-| Ops | `Dockerfile`, CI, Prometheus | Packaging, CI, monitoring | Day 11–12 _(planned)_ |
+| Ops | `Dockerfile`, `.github/workflows/ci.yml`, `telemetry.py` | Packaging, CI, Prometheus metrics | Day 11–12 ✅ |
 
 ## 4. Key design decisions
 
