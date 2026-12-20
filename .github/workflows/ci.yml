@@ -1,0 +1,59 @@
+# Lint, tests and the Docker image on every push and pull request.
+# Tests use a fake detector and synthetic frames, so CI needs no model weights, no GPU
+# and no PyTorch: the runtime dependencies alone must be enough (the Docker image has no
+# PyTorch either).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install (runtime + dev, no PyTorch)
+        run: |
+          uv venv
+          uv pip install ".[dev]"
+          # headless OpenCV: CI runners have no display libraries
+          uv pip uninstall opencv-python
+          uv pip install "opencv-python-headless>=4.10"
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Tests
+        run: uv run --no-sync pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ppe-guard:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Image has no PyTorch and the CLI starts
+        run: |
+          docker run --rm --entrypoint python ppe-guard:ci -c \
+            "import importlib.util as u; assert u.find_spec('torch') is None"
+          docker run --rm --entrypoint ppe-guard ppe-guard:ci serve --help
