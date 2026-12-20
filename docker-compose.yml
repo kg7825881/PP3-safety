@@ -1,0 +1,21 @@
+# The service plus Prometheus scraping it.
+#   docker compose up --build      dashboard http://localhost:8000, Prometheus http://localhost:9090
+# Ports are bound to 127.0.0.1 only: the service has no authentication yet.
+services:
+  ppe-guard:
+    build: .
+    image: ppe-guard:latest
+    command: ["-s", "/videos/test_pan.mp4"]
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./weights:/app/weights:ro
+      - ./data/videos:/videos:ro
+      - ./outputs:/app/outputs
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on: [ppe-guard]
