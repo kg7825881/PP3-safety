@@ -39,6 +39,8 @@ def export(
     from ultralytics import YOLO  # lazy: keeps `--help` fast
 
     stem = Path(weights).stem
+    if not stem.endswith(f"_{image_size}") and not (stem == "ppe_yolo26n" and image_size == 640):
+        stem += f"_at{image_size}"  # e.g. the 960-trained model exported at 640
     done = {}
     for variant in variants:
         fmt, quantize = VARIANTS[variant]

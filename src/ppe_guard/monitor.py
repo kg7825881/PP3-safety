@@ -72,6 +72,7 @@ class Monitor:
     ) -> FrameOutput:
         """Run every stage on one BGR frame. Draws on `frame` in place if `annotate`."""
         result = self.detector.predict(frame, frame_index=frame_index)
+        self.last_timings = result.timings  # per-stage times of the latest frame (profiling)
         self.model_latency.record(result.timings.total_ms)
         self.frames += 1
         out = FrameOutput(frame_index, timestamp_s, result.detections,
