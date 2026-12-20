@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Real-time PPE (helmet / vest) compliance detection, optimized for Apple Silicon edge inference."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
+# Runtime: enough to SERVE exported models (.onnx, .mlpackage). No PyTorch: the Docker
+# image stays small. Training, PyTorch inference and benchmarks need the `train` extra.
 dependencies = [
-    "ultralytics>=8.3",        # YOLO models: training, inference, export
-    "torch>=2.4",              # deep learning runtime (MPS backend on Apple Silicon)
     "opencv-python>=4.10",     # video I/O and drawing
     "numpy>=1.26,<3",
     "pydantic>=2.7",           # typed, validated configuration
@@ -17,9 +17,14 @@ dependencies = [
     "scipy>=1.11",             # Hungarian matching in the tracker
     "fastapi>=0.110",          # REST + WebSocket API
     "uvicorn[standard]>=0.29", # ASGI server (websockets support included)
+    "prometheus-client>=0.20", # /metrics for Prometheus
 ]
 
 [project.optional-dependencies]
+train = [
+    "ultralytics>=8.3",        # YOLO models: training, inference, export
+    "torch>=2.4",              # deep learning runtime (MPS backend on Apple Silicon)
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
