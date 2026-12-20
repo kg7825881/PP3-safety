@@ -1,0 +1,85 @@
+{
+  "seconds": 15,
+  "power": "battery",
+  "low_power_mode": true,
+  "runs": [
+    {
+      "source_fps": 30,
+      "viewers": 0,
+      "processing_ms_p50": 14.7,
+      "processing_ms_p95": 19.52,
+      "processed_fps": 30.2,
+      "drop_rate": 0.0,
+      "age_published_ms_p50": 14.78,
+      "age_published_ms_p95": 19.6,
+      "age_received_ms_p50": null,
+      "age_received_ms_p95": null,
+      "viewer_fps": null
+    },
+    {
+      "source_fps": 30,
+      "viewers": 1,
+      "processing_ms_p50": 13.85,
+      "processing_ms_p95": 15.24,
+      "processed_fps": 30.1,
+      "drop_rate": 0.0,
+      "age_published_ms_p50": 13.91,
+      "age_published_ms_p95": 15.37,
+      "age_received_ms_p50": 20.1,
+      "age_received_ms_p95": 22.3,
+      "viewer_fps": 30.1
+    },
+    {
+      "source_fps": 30,
+      "viewers": 3,
+      "processing_ms_p50": 13.44,
+      "processing_ms_p95": 15.2,
+      "processed_fps": 30.2,
+      "drop_rate": 0.0,
+      "age_published_ms_p50": 13.57,
+      "age_published_ms_p95": 15.24,
+      "age_received_ms_p50": 24.7,
+      "age_received_ms_p95": 32.9,
+      "viewer_fps": 29.8
+    },
+    {
+      "source_fps": 120,
+      "viewers": 0,
+      "processing_ms_p50": 9.21,
+      "processing_ms_p95": 9.42,
+      "processed_fps": 107.0,
+      "drop_rate": 0.111,
+      "age_published_ms_p50": 10.61,
+      "age_published_ms_p95": 17.83,
+      "age_received_ms_p50": null,
+      "age_received_ms_p95": null,
+      "viewer_fps": null
+    },
+    {
+      "source_fps": 120,
+      "viewers": 1,
+      "processing_ms_p50": 11.52,
+      "processing_ms_p95": 12.48,
+      "processed_fps": 84.0,
+      "drop_rate": 0.301,
+      "age_published_ms_p50": 14.66,
+      "age_published_ms_p95": 15.74,
+      "age_received_ms_p50": 34.6,
+      "age_received_ms_p95": 41.8,
+      "viewer_fps": 83.9
+    },
+    {
+      "source_fps": 120,
+      "viewers": 3,
+      "processing_ms_p50": 11.37,
+      "processing_ms_p95": 12.51,
+      "processed_fps": 84.7,
+      "drop_rate": 0.296,
+      "age_published_ms_p50": 14.57,
+      "age_published_ms_p95": 15.89,
+      "age_received_ms_p50": 34.9,
+      "age_received_ms_p95": 42.3,
+      "viewer_fps": 28.2
+    }
+  ]
+}
