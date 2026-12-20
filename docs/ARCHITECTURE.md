@@ -63,7 +63,8 @@ PyTorch with CoreML touches only the detector.
 | Tracker | `tracking.py` | ByteTrack: persistent person IDs | Day 7–8 ✅ |
 | Rules | `rules.py` | PPE-to-person association, zones, timers, events | Day 7–8 ✅ |
 | API | `service.py` | FastAPI REST, flow-controlled WebSocket, MJPEG | Day 9–10 ✅ |
-| Dashboard | `dashboard/index.html` | Live view, people, events, stats | Day 9–10 ✅ |
+| Dashboard | `dashboard/index.html` | Source picker, live view, people, alerts, report, guide | Day 9–10 ✅, sources added later |
+| Sources + report | `service.py` (`SourceManager`), `summary.py` | Upload, browser camera, CCTV URL, demo; per-source report | ✅ (docs/07-sources.md) |
 | Ops | `Dockerfile`, `.github/workflows/ci.yml`, `telemetry.py` | Packaging, CI, Prometheus metrics | Day 11–12 ✅ |
 
 ## 4. Key design decisions
