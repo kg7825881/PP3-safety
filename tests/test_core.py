@@ -54,3 +54,16 @@ def test_default_yaml_loads():
 
 def test_missing_config_uses_defaults():
     assert load_config(None).model.image_size == 640
+
+
+def test_every_shipped_config_loads():
+    """A typo in a YAML config should fail CI, not a deployment."""
+    from pathlib import Path
+
+    from ppe_guard.config import load_config
+
+    configs = sorted(Path("configs").glob("*.yaml"))
+    assert len(configs) >= 3
+    for path in configs:
+        cfg = load_config(str(path))
+        assert cfg.model.image_size % 32 == 0, path
