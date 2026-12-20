@@ -54,3 +54,13 @@ def test_nms_removes_same_class_overlap_but_keeps_other_classes():
 
 def test_nms_with_nothing_above_threshold():
     assert nms(_raw([[5, 5, 2, 2, 0.1, 0.1]]), conf=0.5, iou=0.5).shape == (0, 6)
+
+
+def test_letterbox_auto_pads_only_to_stride():
+    """Dynamic-shape models: a 16:9 frame at 960 becomes 960x544, not 960x960."""
+    frame = np.zeros((540, 960, 3), np.uint8)
+    square, _ = letterbox(frame, 960)
+    rect, box = letterbox(frame, 960, auto=True)
+    assert square.shape[:2] == (960, 960)
+    assert rect.shape[:2] == (544, 960)
+    assert (box.scale, box.pad_x, box.pad_y) == (1.0, 0, 2)

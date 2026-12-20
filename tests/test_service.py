@@ -142,3 +142,16 @@ def test_websocket_stops_sending_without_acks():
         while ws.receive_json()["type"] != "frame":
             pass
         assert ws.receive_bytes()[:2] == b"\xff\xd8"
+
+
+def test_prometheus_metrics():
+    with make_client() as client:
+        assert wait_for(lambda: client.get("/api/stats").json()["alerts_raised"] == 1)
+        text = client.get("/metrics").text
+        lines = {line.rsplit(" ", 1)[0]: float(line.rsplit(" ", 1)[1])
+                 for line in text.splitlines() if line and not line.startswith("#")}
+        assert lines['ppe_alerts_total{item="helmet",zone="site"}'] == 1
+        assert lines["ppe_frames_processed_total"] > 0
+        assert lines["ppe_model_latency_seconds_count"] > 0
+        assert lines["ppe_source_up"] in (0, 1)  # the 400-frame fake source may have ended
+        assert "ppe_frame_age_seconds_bucket" in text
