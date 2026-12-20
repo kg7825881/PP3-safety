@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPE Guard</title>
+<style>
+  :root {
+    --bg: #101214; --panel: #181b1f; --line: #2a2f36; --text: #e8eaed; --muted: #8b939e;
+    --accent: #f5c400; --ok: #3ccf6e; --warn: #ff9f1a; --bad: #ff4d4f; --unknown: #c9b458;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--line); }
+  .pill.live { background: rgba(60,207,110,.15); color: var(--ok); }
+  .pill.down { background: rgba(255,77,79,.15); color: var(--bad); }
+  header .meta { margin-left: auto; color: var(--muted); font-size: 12px; }
+  @media (max-width: 600px) { header .meta { display: none; } }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .video { position: relative; overflow: hidden; display: flex; align-items: center;
+           justify-content: center; min-height: 240px; background: #000; }
+  .video img { width: 100%; height: auto; display: block; }
+  .video .empty { position: absolute; color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 16px; }
+  @media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { padding: 12px 14px; }
+  .kpi .label { color: var(--muted); font-size: 12px; }
+  .kpi .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums;
+                white-space: nowrap; }
+  .kpi .value small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .kpi .sub { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .kpi.alarm .value { color: var(--bad); }
+  aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted);
+             margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+  li { padding: 9px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 10px;
+       align-items: center; }
+  li:last-child { border-bottom: 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 4px; background: var(--line); }
+  .tag.ok { color: var(--ok); } .tag.no { color: var(--bad); } .tag.unk { color: var(--unknown); }
+  .grow { flex: 1; min-width: 0; }
+  .when { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .empty-row { color: var(--muted); padding: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 2px 0; color: var(--muted);
+            font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PPE <span>Guard</span></h1>
+  <span id="conn" class="pill">connecting…</span>
+  <span class="meta" id="device"></span>
+</header>
+<main>
+  <section>
+    <div class="panel video">
+      <img id="frame" alt="Live annotated video">
+      <div class="empty" id="novideo">Waiting for video…</div>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--bad)"></i>alert</span>
+      <span><i class="dot" style="background:var(--warn)"></i>violation, grace period</span>
+      <span><i class="dot" style="background:var(--ok)"></i>compliant</span>
+      <span><i class="dot" style="background:var(--unknown)"></i>not fully visible</span>
+      <span><i class="dot" style="background:#8a8a8a"></i>outside zones</span>
+    </div>
+    <div class="kpis">
+      <div class="panel kpi"><div class="label">Processing FPS</div>
+        <div class="value" id="fps">–</div><div class="sub" id="drops"></div></div>
+      <div class="panel kpi"><div class="label">Model p50</div>
+        <div class="value" id="model">–</div><div class="sub" id="modelp95"></div></div>
+      <div class="panel kpi"><div class="label">Frame age p95</div>
+        <div class="value" id="age">–</div><div class="sub">capture → published</div></div>
+      <div class="panel kpi"><div class="label">People in view</div>
+        <div class="value" id="people">–</div><div class="sub" id="zones"></div></div>
+      <div class="panel kpi" id="alertkpi"><div class="label">Active alerts</div>
+        <div class="value" id="alerts">–</div><div class="sub" id="raised"></div></div>
+    </div>
+  </section>
+  <aside>
+    <div class="panel"><h2>People</h2><ul id="peoplelist"></ul></div>
+    <div class="panel"><h2>Events</h2><ul id="events"></ul></div>
+  </aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const color = (p) => !p.zone ? "#8a8a8a" : p.alerting.length ? "var(--bad)"
+  : p.pending.length ? "var(--warn)"
+  : (p.helmet === "helmet" && p.vest === "vest") ? "var(--ok)" : "var(--unknown)";
+const tag = (state, item) => {
+  const cls = state === item ? "ok" : state === "no_" + item ? "no" : "unk";
+  const text = state === item ? "ok" : state === "no_" + item ? "missing" : "?";
+  return `<span class="tag ${cls}">${item} ${text}</span>`;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
+const fmtTime = (s) => { const m = Math.floor(s / 60); return `${m}:${(s % 60).toFixed(1).padStart(4, "0")}`; };
+
+let lastUrl = null, retry = 500, events = [];
+
+function renderStats(s) {
+  $("device").textContent = `${s.device} · ${s.weights.split("/").pop()}`;
+  $("fps").textContent = s.processing_fps.toFixed(1);
+  $("drops").textContent = `source ${s.source_fps} FPS · ${(100 * s.drop_rate).toFixed(1)}% dropped`;
+  $("model").innerHTML = `${s.model_ms.p50_ms.toFixed(1)}<small>ms</small>`;
+  $("modelp95").textContent = `p95 ${s.model_ms.p95_ms.toFixed(1)} ms`;
+  $("age").innerHTML = `${s.frame_age_ms.p95_ms.toFixed(0)}<small>ms</small>`;
+  $("alerts").textContent = s.active_alerts;
+  $("raised").textContent = `${s.alerts_raised} raised in total`;
+  $("alertkpi").classList.toggle("alarm", s.active_alerts > 0);
+}
+
+function renderPeople(list) {
+  $("people").textContent = list.length;
+  $("zones").textContent = `${list.filter((p) => p.zone).length} inside zones`;
+  $("peoplelist").innerHTML = list.length ? list.map((p) => `
+    <li><i class="dot" style="background:${color(p)}"></i>
+      <span class="grow">#${p.id} <span class="when">${esc(p.zone ?? "outside")}</span></span>
+      ${tag(p.helmet, "helmet")} ${tag(p.vest, "vest")}</li>`).join("")
+    : `<li class="empty-row">Nobody in view</li>`;
+}
+
+function renderEvents(newOnes) {
+  events = [...newOnes.slice().reverse(), ...events].slice(0, 100);
+  $("events").innerHTML = events.length ? events.map((e) => `
+    <li><i class="dot" style="background:${e.kind === "violation" ? "var(--bad)" : "var(--ok)"}"></i>
+      <span class="grow">#${e.track_id} ${e.kind === "violation" ? "no " + esc(e.item) : esc(e.item) + " resolved"}
+        <span class="when">${esc(e.zone)}${e.reason ? " · " + esc(e.reason) : ""}</span></span>
+      <span class="when">${fmtTime(e.timestamp_s)} · ${e.duration_s.toFixed(1)} s</span></li>`).join("")
+    : `<li class="empty-row">No alerts yet</li>`;
+}
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  // Ack each frame once it is decoded: the server then sends the next one (flow control).
+  $("frame").onload = () => { if (ws.readyState === WebSocket.OPEN) ws.send("ack"); };
+  ws.binaryType = "blob";
+  ws.onopen = () => { $("conn").textContent = "live"; $("conn").className = "pill live"; retry = 500; };
+  ws.onmessage = (msg) => {
+    if (typeof msg.data !== "string") {          // binary = the JPEG for the last metadata
+      const url = URL.createObjectURL(msg.data);
+      $("frame").src = url;
+      if (lastUrl) URL.revokeObjectURL(lastUrl); // free the previous frame's memory
+      lastUrl = url;
+      $("novideo").style.display = "none";
+      return;
+    }
+    const m = JSON.parse(msg.data);
+    if (m.stats) renderStats(m.stats);
+    if (m.type === "frame") {
+      renderPeople(m.people);
+      if (m.events.length) renderEvents(m.events);
+    }
+  };
+  ws.onclose = () => {                           // reconnect with backoff, capped at 5 s
+    $("conn").textContent = "reconnecting…"; $("conn").className = "pill down";
+    setTimeout(connect, retry); retry = Math.min(retry * 2, 5000);
+  };
+}
+renderEvents([]);
+connect();
+</script>
+</body>
+</html>

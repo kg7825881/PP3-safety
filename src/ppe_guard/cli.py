@@ -1,4 +1,4 @@
-"""PPE Guard command line: run, benchmark, prepare-data, train, evaluate."""
+"""PPE Guard command line: run, serve, benchmark, prepare-data, train, evaluate."""
 
 from __future__ import annotations
 
@@ -34,6 +34,22 @@ def _cmd_run(args: argparse.Namespace) -> None:
     if args.no_tracking:
         cfg.tracker.enabled = False
     run(cfg)
+
+
+def _cmd_serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from ppe_guard.service import LiveService, create_app
+
+    cfg = load_config(args.config)
+    if args.source is not None:
+        cfg.source.uri = args.source
+    if args.weights is not None:
+        cfg.model.weights = args.weights
+    cfg.output.display = False
+    app = create_app(cfg, LiveService(cfg, loop_source=not args.once))
+    # Default host is localhost: there is no authentication yet (see docs/05-service.md).
+    uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
 def _cmd_benchmark(args: argparse.Namespace) -> None:
@@ -108,6 +124,15 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--events", help="Append alerts to this JSON-lines file")
     r.add_argument("--no-tracking", action="store_true", help="Detection only (Day 1 mode)")
     r.set_defaults(func=_cmd_run)
+
+    sv = sub.add_parser("serve", help="Run the web service: API, live stream, dashboard")
+    sv.add_argument("-c", "--config", default="configs/ppe.yaml")
+    sv.add_argument("-s", "--source", help="File path, URL, or webcam index (overrides config)")
+    sv.add_argument("-w", "--weights")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--once", action="store_true", help="Play a video file once, don't loop")
+    sv.set_defaults(func=_cmd_serve)
 
     b = sub.add_parser("benchmark", help="Measure latency across models/devices")
     b.add_argument(
